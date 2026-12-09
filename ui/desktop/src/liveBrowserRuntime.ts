@@ -88,9 +88,11 @@ export class LiveBrowserRuntimeManager {
   private starting: Promise<LiveBrowserEndpoint> | null = null;
   private lastError: string | null = null;
   private assignedPort: number | null = null;
-  private readonly token: string;
+  private token: string;
   private readonly dataDir: string;
   private readonly log: (message: string) => void;
+  private userStopped = false;
+  private startGeneration=0;
 
   constructor(log: (message: string) => void) {
     this.log = log;
@@ -160,26 +162,32 @@ export class LiveBrowserRuntimeManager {
     );
   }
 
-  async start(): Promise<LiveBrowserEndpoint> {
+  async start(userInitiated=false): Promise<LiveBrowserEndpoint> {
+    if(this.userStopped && !userInitiated)throw new Error('Host Live Browser was stopped by the user; use Reconnect to start it');
+    if(userInitiated)this.userStopped=false;
     if (this.endpoint && this.child && !this.child.killed) {
       return this.endpoint;
     }
     if (this.starting) return this.starting;
 
+    const generation=this.startGeneration;
+    const token=this.token;
     this.starting = (async () => {
       const node = await this.resolveNode();
+      if(generation!==this.startGeneration)throw new Error('Browser startup stopped by user');
       const script = this.scriptPath();
       if (!existsSync(script)) {
         throw new Error(
           `live-browser runtime bundle missing: ${script} (run: pnpm --dir ui/desktop live-browser:build)`
         );
       }
-      const nativeEndpoint = await this.native.start(this.token);
+      const nativeEndpoint = await this.native.start(token);
+      if(generation!==this.startGeneration){this.native.stop();throw new Error('Browser startup stopped by user');}
       const child = spawn(node.cmd, [script], {
         env: {
           ...process.env,
           ...node.env,
-          LAD_LB_TOKEN: this.token,
+          LAD_LB_TOKEN: token,
           ...(this.assignedPort ? { LAD_LB_PORT: String(this.assignedPort) } : {}),
           LAD_LB_NATIVE_ENDPOINT: nativeEndpoint,
           LAD_LB_DATA_DIR: this.dataDir,
@@ -208,12 +216,12 @@ export class LiveBrowserRuntimeManager {
           if (settled) return;
           settled = true;
           clearTimeout(bootTimeout);
-          this.lastError = redactRuntimeText(message, this.token);
+          this.lastError = redactRuntimeText(message, token);
           if (this.child === child) {
             this.endpoint = null;
             this.child = null;
           }
-          reject(new Error(redactRuntimeText(message, this.token)));
+          reject(new Error(redactRuntimeText(message, token)));
         };
         child.stdout?.on('data', (chunk: Buffer) => {
           stdoutBuf += chunk.toString('utf8');
@@ -223,7 +231,7 @@ export class LiveBrowserRuntimeManager {
             stdoutBuf = stdoutBuf.slice(idx + 1);
             if (!line) continue;
             if (!line.startsWith('{')) {
-              this.log(`[live-browser] ${redactRuntimeText(line, this.token)}`);
+              this.log(`[live-browser] ${redactRuntimeText(line, token)}`);
               continue;
             }
             try {
@@ -242,7 +250,7 @@ export class LiveBrowserRuntimeManager {
               const endpoint: LiveBrowserEndpoint = {
                 url: `http://127.0.0.1:${boot.port}`,
                 port: boot.port,
-                token: boot.token ?? this.token,
+                token: boot.token ?? token,
                 dataDir: boot.dataDir ?? this.dataDir,
                 headless: boot.headless ?? true,
                 chrome: boot.chrome ?? 'auto',
@@ -262,7 +270,7 @@ export class LiveBrowserRuntimeManager {
         });
         child.stderr?.on('data', (chunk: Buffer) => {
           const text = chunk.toString('utf8').trim();
-          if (text) this.log(`[live-browser:stderr] ${redactRuntimeText(text, this.token)}`);
+          if (text) this.log(`[live-browser:stderr] ${redactRuntimeText(text, token)}`);
         });
         child.on('error', (error) => fail(`spawn error: ${error.message}`));
         child.on('exit', (code, signal) => {
@@ -287,6 +295,7 @@ export class LiveBrowserRuntimeManager {
 
   /** Stop the runtime (app quit / user request). Idempotent. */
   stop(): void {
+    this.userStopped=true;this.startGeneration++;
     this.native.stop();
     const child = this.child;
     this.child = null;
@@ -318,4 +327,5 @@ export class LiveBrowserRuntimeManager {
       error: this.lastError,
     };
   }
+
 }

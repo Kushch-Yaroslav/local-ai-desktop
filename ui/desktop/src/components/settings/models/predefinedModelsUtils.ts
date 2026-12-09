@@ -1,4 +1,6 @@
 import Model from './modelInterface';
+// Modified for Local AI Desktop: human-readable labels for fixed Goose Secure profiles.
+import { GOOSE_SECURE_MODEL_LABELS } from '../../../secureModelProfiles';
 
 // Helper functions for predefined models - shared across components
 export function getPredefinedModelsFromEnv(): Model[] {
@@ -18,6 +20,9 @@ export function shouldShowPredefinedModels(): boolean {
 }
 
 export function getModelDisplayName(modelName: string): string {
+  if (Object.prototype.hasOwnProperty.call(GOOSE_SECURE_MODEL_LABELS, modelName)) {
+    return GOOSE_SECURE_MODEL_LABELS[modelName as keyof typeof GOOSE_SECURE_MODEL_LABELS];
+  }
   const predefinedModels = getPredefinedModelsFromEnv();
   const matchingModel = predefinedModels.find((model) => model.name === modelName);
   return matchingModel?.alias || modelName;

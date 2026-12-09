@@ -25,15 +25,23 @@ import {
 } from './errors';
 import { cancelAcpPermissionRequestsForSession } from './permissionRequests';
 import { acpCancelPrompt, acpPromptSession } from './prompt';
+import { acpSetSessionProviderModel } from './providers';
 import {
   acpForkSession,
   acpLoadSession,
   acpNewSession,
   acpTruncateSessionConversation,
+  isSessionNotFoundError,
   isAcpSessionLoadInFlight,
+  remoteHistoryForRestore,
   sessionInfoToSession,
   type AcpRecipeOptions,
 } from './sessions';
+import {
+  getRemoteSessionArchive,
+  isExternalBackendWindow,
+  isRemoteArchiveOnlyWindow,
+} from '../remoteSessionArchive';
 
 export interface AcpLoadSessionOptions {
   onSessionLoaded?: () => void;
@@ -169,6 +177,67 @@ async function loadSessionFromServer(
     options.onSessionLoaded?.();
   } catch (error) {
     console.error('Failed to load ACP session:', error);
+    if (isRemoteArchiveOnlyWindow()) {
+      try {
+        const archive = await getRemoteSessionArchive(sessionId);
+        if (archive) {
+          acpChatSessionActions.finishSessionLoad(sessionId, {
+            ...archive.session,
+            remote_archive_only: true,
+          });
+          acpChatSessionActions.setMessages(sessionId, archive.messages);
+          options.onSessionLoaded?.();
+          return;
+        }
+      } catch (archiveError) {
+        console.error('Failed to open saved client history:', archiveError);
+      }
+    }
+    if (isExternalBackendWindow() && isSessionNotFoundError(error)) {
+      try {
+        const archive = await getRemoteSessionArchive(sessionId);
+        if (archive) {
+          const restored = await acpNewSession(archive.session.working_dir, undefined, undefined, {
+            sessionId,
+            history: remoteHistoryForRestore(archive.messages),
+          });
+          if (archive.session.provider_name && archive.session.model_config?.model_name) {
+            try {
+              await acpSetSessionProviderModel(
+                sessionId,
+                archive.session.provider_name,
+                archive.session.model_config.model_name
+              );
+            } catch (providerRestoreError) {
+              console.warn(
+                'Could not restore the archived provider/model selection:',
+                providerRestoreError
+              );
+            }
+          }
+          const remoteSession = sessionInfoToSession(restored.sessionInfo, restored.meta);
+          const session: Session = {
+            ...remoteSession,
+            ...archive.session,
+            id: sessionId,
+            name: archive.session.name || remoteSession.name,
+            message_count: archive.messages.length,
+          };
+          showExtensionLoadResults(restored.meta.extensionResults);
+          window.dispatchEvent(
+            new CustomEvent(AppEvents.SESSION_EXTENSIONS_LOADED, { detail: { sessionId } })
+          );
+          acpChatSessionActions.finishSessionLoad(sessionId, session);
+          acpChatSessionActions.setMessages(sessionId, archive.messages);
+          options.onSessionLoaded?.();
+          return;
+        }
+      } catch (restoreError) {
+        console.error('Failed to restore client-owned session history:', restoreError);
+        acpChatSessionActions.failSessionLoad(sessionId, formatAcpError(restoreError));
+        return;
+      }
+    }
     acpChatSessionActions.failSessionLoad(sessionId, formatAcpError(error));
   }
 }

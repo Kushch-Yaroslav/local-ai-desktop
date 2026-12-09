@@ -3,6 +3,10 @@ import { listLocalModels } from '../../../acp/local-inference';
 import { acpGetProviderDetails, acpListProviderModels } from '../../../acp/providers';
 import type { ProviderDetails, ThinkingEffort } from '../../../types/providers';
 import { errorMessage as getErrorMessage } from '../../../utils/conversionUtils';
+import {
+  GOOSE_SECURE_MODEL_PROVIDER_ID,
+  isLegacyGooseSecureModelProfileId,
+} from '../../../secureModelProfiles';
 
 export default interface Model {
   id?: number; // Make `id` optional to allow user-defined models
@@ -64,28 +68,39 @@ export async function fetchModelsForProviders(
       }
 
       const providerModels = await acpListProviderModels(p.name);
-      const models = providerModels.map(
-        (m) =>
-          ({
-            name: m.id,
-            provider: p.name,
-            context_limit: m.contextLimit ?? undefined,
-            reasoning: m.reasoning ?? undefined,
-          }) as Model
-      );
+      const models = providerModels
+        .filter(
+          (m) =>
+            p.name !== GOOSE_SECURE_MODEL_PROVIDER_ID || !isLegacyGooseSecureModelProfileId(m.id)
+        )
+        .map(
+          (m) =>
+            ({
+              name: m.id,
+              provider: p.name,
+              context_limit: m.contextLimit ?? undefined,
+              reasoning: m.reasoning ?? undefined,
+            }) as Model
+        );
       return { provider: p, models, error: null, warning: null };
     } catch (e: unknown) {
       // For custom providers, fall back to the configured model list
       if (p.provider_type === 'Custom') {
-        const fallbackModels = p.metadata.known_models.map(
-          (m) =>
-            ({
-              name: m.name,
-              provider: p.name,
-              context_limit: m.context_limit,
-              reasoning: m.reasoning ?? undefined,
-            }) as Model
-        );
+        const fallbackModels = p.metadata.known_models
+          .filter(
+            (m) =>
+              p.name !== GOOSE_SECURE_MODEL_PROVIDER_ID ||
+              !isLegacyGooseSecureModelProfileId(m.name)
+          )
+          .map(
+            (m) =>
+              ({
+                name: m.name,
+                provider: p.name,
+                context_limit: m.context_limit,
+                reasoning: m.reasoning ?? undefined,
+              }) as Model
+          );
         if (fallbackModels.length > 0) {
           console.warn(`Failed to fetch models for ${p.name}:`, getErrorMessage(e));
           return {

@@ -1,4 +1,3 @@
-// Modified for Local AI Desktop: carry managed runtime capabilities through Goose.
 use anyhow::Result;
 use futures::future::BoxFuture;
 use goose_providers::base::ProviderDescriptor;

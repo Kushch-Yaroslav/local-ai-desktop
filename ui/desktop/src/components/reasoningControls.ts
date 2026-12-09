@@ -7,7 +7,7 @@ export interface ReasoningControlCapabilities {
   status: 'available' | 'unsupported' | 'unknown';
 }
 
-const VALID_EFFORTS = new Set<ThinkingEffort>(['off', 'low', 'medium', 'high', 'max']);
+const VALID_EFFORTS = new Set<ThinkingEffort>(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 
 /** Resolve only controls that the active provider/model explicitly advertises. */
 export function resolveReasoningControls(options: {
@@ -20,7 +20,7 @@ export function resolveReasoningControls(options: {
     if (detected) return {
       thinkingToggle: detected.thinkingToggleSupported,
       effortOptions: detected.reasoningEffortSupported
-        ? detected.supportedEfforts.map(value => value === 'xhigh' ? 'high' : value) : [],
+        ? detected.supportedEfforts.map(value => detected.nativeQwenEfforts && value === 'xhigh' ? 'high' : value) : [],
       status: detected.status,
     };
     if (!options.managed.thinking) {

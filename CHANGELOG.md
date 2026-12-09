@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.2 — 2026-12-09
+
+- Added STRATA as a managed local engine with model-profile import, session context and KV precision controls, and configurable context up to 1024K for compatible models.
+- Added the Connect menu for authenticated access to a Local AI Desktop host on the LAN.
+
+See the [v0.4.2 notes](docs/releases/v0.4.2.md).
+
 ## v0.4.1 — 2026-11-12
 
 Reliability and usability update for managed llama.cpp multi-agent sessions, including runtime context propagation, automatic subagent compaction, session monitoring, and safe chat/project-group deletion. See the [full release notes](docs/releases/v0.4.1.md).

@@ -15,13 +15,20 @@ use crate::agents::state_machine::{
 };
 use crate::context_mgmt::{compact_messages, count_context_tokens};
 use crate::conversation::message::{Message, MessageErrorKind, SystemNotificationType};
-use crate::conversation::{Conversation, EffectiveRole};
+use crate::conversation::{
+    merge_consecutive_messages_for_request, Conversation, EffectiveRole,
+    MAX_PROVIDER_REQUEST_MESSAGES,
+};
 use crate::providers::base::Provider;
 use crate::session::Session;
 use goose_providers::errors::ProviderError;
 use goose_providers::model::ModelConfig;
 
 const COMPACTION_THINKING_TEXT: &str = "goose is compacting the conversation...";
+
+/// Headroom below the gateway message cap so the compacted conversation
+/// (summary + continuation + preserved messages) still fits comfortably.
+const COMPACTION_MESSAGE_HEADROOM: usize = 16;
 
 pub(super) const MAX_CONTEXT_ERROR_COMPACTIONS: usize = 2;
 
@@ -69,6 +76,15 @@ impl CompactionOperation {
             return false;
         }
         (tokens as f64 / self.context_limit as f64) > self.threshold
+    }
+
+    /// Gateways reject requests past a hard message cap (HTTP 400) even when
+    /// the token count is below the context limit. Compact ahead of that
+    /// instead of letting the session die on the provider's limit.
+    fn over_message_limit(&self, conversation: &Conversation) -> bool {
+        let projected =
+            merge_consecutive_messages_for_request(conversation.agent_visible_messages());
+        projected.len() > MAX_PROVIDER_REQUEST_MESSAGES - COMPACTION_MESSAGE_HEADROOM
     }
 
     async fn context_tokens(&self, session: &Session, conversation: &Conversation) -> Result<i32> {
@@ -205,6 +221,10 @@ impl Operation<Session, GooseEffect> for CompactionOperation {
             Some(MessageErrorKind::ContextLengthExceeded)
         );
 
+        let mut compacting_reason = format!(
+            "Exceeded auto-compact threshold of {}k tokens",
+            (self.context_limit as f64 * self.threshold / 1000.0) as usize
+        );
         if reactive_context_error {
             let context_errors = messages
                 .iter()
@@ -222,9 +242,18 @@ impl Operation<Session, GooseEffect> for CompactionOperation {
                 return not_applicable();
             }
             let tokens = self.context_tokens(session, conversation).await?;
-            if tokens <= 0 || !self.over_threshold(tokens as usize) {
+            let over_token_threshold = self.over_threshold(tokens as usize);
+            if !over_token_threshold && !self.over_message_limit(conversation) {
                 return not_applicable();
             }
+            compacting_reason = if over_token_threshold {
+                format!(
+                    "Exceeded auto-compact threshold of {}k tokens",
+                    (self.context_limit as f64 * self.threshold / 1000.0) as usize
+                )
+            } else {
+                "Exceeded the provider's message limit".to_string()
+            };
         }
 
         let conversation_with_hidden_error;
@@ -240,13 +269,9 @@ impl Operation<Session, GooseEffect> for CompactionOperation {
             conversation
         };
 
-        let threshold_k_tokens = (self.context_limit as f64 * self.threshold / 1000.0) as usize;
         emit.message(Message::assistant().with_system_notification(
             SystemNotificationType::InlineMessage,
-            format!(
-                "Exceeded auto-compact threshold of {threshold_k_tokens}k tokens. \
-                     Performing auto-compaction..."
-            ),
+            format!("{compacting_reason}. Performing auto-compaction..."),
         ));
         emit.message(Message::assistant().with_system_notification(
             SystemNotificationType::ThinkingMessage,

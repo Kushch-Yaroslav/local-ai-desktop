@@ -640,7 +640,7 @@ fn insert_trusted_tool_update_meta(
     result.meta = Some(MetaObject(meta_map));
 }
 
-fn is_in_process(config: &ExtensionConfig) -> bool {
+pub(crate) fn is_in_process(config: &ExtensionConfig) -> bool {
     matches!(
         config,
         ExtensionConfig::Platform { name, .. } | ExtensionConfig::Builtin { name, .. }
@@ -2591,6 +2591,10 @@ mod tests {
 
     #[tokio::test]
     async fn successful_mutation_is_persisted_when_another_mutation_fails() {
+        // Local AI Desktop: use an explicit in-process fixture rather than
+        // relying on the CLI having registered the production analyze builtin.
+        let successful_name = "persisted-mutation-fixture";
+        let _config = fixture_config(successful_name, serve_fixture);
         let temp_dir = tempfile::tempdir().unwrap();
         let manager = Arc::new(ExtensionManager::with_data_dir(
             temp_dir.path().to_path_buf(),
@@ -2609,7 +2613,7 @@ mod tests {
 
         let successful = manager.apply(
             ExtensionMutation::Enable {
-                name: "analyze".to_string(),
+                name: successful_name.to_string(),
             },
             &session.id,
         );
@@ -2634,7 +2638,7 @@ mod tests {
         assert!(stored_extensions
             .extensions
             .iter()
-            .any(|config| config.key() == "analyze"));
+            .any(|config| config.key() == successful_name));
     }
 
     #[test]

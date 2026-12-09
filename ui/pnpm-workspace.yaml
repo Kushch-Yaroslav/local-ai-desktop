@@ -25,6 +25,10 @@ overrides:
   # present in 1.1.11.
   # Enforced by desktop/src/test/radixSingleVersion.test.ts.
   '@radix-ui/react-dismissable-layer': 1.1.19
+  # selfsigned/@peculiar-x509 and its ASN.1 model packages otherwise resolve
+  # separate 2.11.0 and 2.11.1 schema registries; decorators register schemas
+  # in one copy while certificate generation reads from the other.
+  '@peculiar/asn1-schema': 2.11.1
 allowBuilds:
   '@modelcontextprotocol/ext-apps': true
   electron: true

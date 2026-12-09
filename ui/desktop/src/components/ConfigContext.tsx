@@ -1,3 +1,4 @@
+// Load Goose configuration and synchronize bundled product extensions.
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { acpReadAllConfig, acpReadConfig, acpRemoveConfig, acpUpsertConfig } from '../acp/config';
 import { acpListProviderDetails } from '../acp/providers';
@@ -172,7 +173,6 @@ export const ConfigProvider: React.FC<ConfigProviderProps> = ({ children }) => {
       try {
         const extensionsResponse = await getConfiguredExtensions();
         let extensions = extensionsResponse.extensions;
-
         // Always sync bundled extensions from bundled-extensions.json
         // This ensures:
         // 1. Fresh installs get the default extensions (developer, computercontroller, etc.)

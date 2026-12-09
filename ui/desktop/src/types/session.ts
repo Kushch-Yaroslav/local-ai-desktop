@@ -42,6 +42,8 @@ export type Session = {
   model_config?: ModelConfig | null;
   name: string;
   project_id?: string | null;
+  // Modified for Local AI Desktop: mark client archives opened while the remote host is offline.
+  remote_archive_only?: boolean;
   browser_project_root?: string | null;
   provider_name?: string | null;
   recipe?: Recipe | null;

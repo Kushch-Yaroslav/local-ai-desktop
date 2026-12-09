@@ -15,12 +15,15 @@ const probe = {
   flags: ['--flash-attn'],
 } as RuntimeProbe;
 describe('audited implicit Flash Attention default', () => {
-  it('enables only the audited compatible CUDA/Qwen combination without mutating the original', () => {
+  it.each(['0.4.1-dev d1d3c33', 'llama.cpp 5047748', '1.0.0-dev 362ac92'])(
+    'enables only the audited compatible CUDA/Qwen combination for %s without mutating the original',
+    (version) => {
     expect(
-      compatibleFlashAttentionDefault(profile, probe, { architecture: 'qwen35' }).flashAttention
+      compatibleFlashAttentionDefault(profile, { ...probe, version }, { architecture: 'qwen35' }).flashAttention
     ).toBe('on');
     expect(profile.flashAttention).toBeUndefined();
-  });
+    }
+  );
   it.each(['off', 'auto', 'on'] as const)('preserves explicit %s', (value) => {
     expect(
       compatibleFlashAttentionDefault({ ...profile, flashAttention: value }, probe, {

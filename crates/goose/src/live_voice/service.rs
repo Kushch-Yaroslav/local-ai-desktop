@@ -358,6 +358,13 @@ fn configured_live_voice_enabled() -> bool {
 
 #[cfg(feature = "live-voice")]
 fn configured_live_voice() -> Result<Arc<dyn LiveVoiceProvider>, &'static str> {
+    // Local AI Desktop: WebRTC media cannot be routed through the SOCKS5h proxy.
+    if std::env::var("GOOSE_TOR_ONLY").is_ok_and(|value| value == "1") {
+        return Err(
+            "Live voice is unavailable in Tor-only mode because WebRTC does not use SOCKS5h",
+        );
+    }
+
     if !configured_live_voice_enabled() {
         return Err("Live voice is disabled");
     }

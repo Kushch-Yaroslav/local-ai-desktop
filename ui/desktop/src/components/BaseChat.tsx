@@ -653,12 +653,21 @@ export default function BaseChat({
 
             <PendingBrowserAttachments conversationId={sessionId} />
 
+            {/* Modified for Local AI Desktop: archived remote sessions remain readable offline. */}
             {isSubagentSession ? (
               <SubagentSessionNotice
                 sessionId={sessionId}
                 refreshing={chatState === ChatState.LoadingConversation}
                 onRefresh={() => void refreshSession()}
               />
+            ) : session?.remote_archive_only ? (
+              <div
+                role="status"
+                className="relative z-30 mx-4 mb-4 rounded-md border bg-background-primary p-3 text-sm text-text-secondary"
+              >
+                Эта история сохранена на устройстве. Чтобы продолжить сессию, подключитесь к Ubuntu
+                серверу через меню Connect.
+              </div>
             ) : (
               <ChatInputCard
                 className={cn(

@@ -1731,7 +1731,7 @@
     "defaultMessage": "Зрение / проектор"
   },
   "gguf.visionPair": {
-    "defaultMessage": "Архитектура или размер проекции не совместимы с этой моделью Qwen."
+    "defaultMessage": "Архитектура проектора или размер проекции несовместимы с этой моделью."
   },
   "gitBranchIndicator.failedToSwitch": {
     "defaultMessage": "Не удалось переключиться на {branch}"
@@ -5559,7 +5559,7 @@
     "defaultMessage": "Загрузить последний прогресс"
   },
   "subagentSessionNotice.notice": {
-    "defaultMessage": "Сохранённый прогресс субагента обновляется по мере поступления событий выполнения."
+    "defaultMessage": "Сохранённая история субагента обновляется по событиям выполнения."
   },
   "switchModelModal.backToModelList": {
     "defaultMessage": "Назад к списку моделей"
@@ -6466,5 +6466,26 @@
   },
   "subagentMonitor.waiting": {
     "defaultMessage": "Ожидает"
+  },
+  "modelAndProviderContext.modelUnloadedMsg": {
+    "defaultMessage": "Память VRAM освобождена. Выберите профиль Goose Secure, чтобы снова загрузить модель."
+  },
+  "modelAndProviderContext.modelUnloadedTitle": {
+    "defaultMessage": "Модель выгружена"
+  },
+  "sessionSettings.minimal": {
+    "defaultMessage": "Минимальный"
+  },
+  "settings.torOnly.description": {
+    "defaultMessage": "Направлять запросы к API провайдеров моделей из новых чатов через SOCKS5h-прокси."
+  },
+  "settings.torOnly.note": {
+    "defaultMessage": "Tor должен быть запущен. Если прокси недоступен, удаленные запросы к моделям завершатся ошибкой без прямого подключения. Локальные серверы моделей на этом компьютере останутся доступны. Открытые чаты сохраняют текущий backend; эта настройка не управляет внешними ACP-backend. Голосовой режим недоступен, так как его WebRTC-медиа не использует SOCKS5h."
+  },
+  "settings.torOnly.proxyLabel": {
+    "defaultMessage": "Адрес SOCKS5h-прокси"
+  },
+  "settings.torOnly.title": {
+    "defaultMessage": "Tor-only"
   }
 }

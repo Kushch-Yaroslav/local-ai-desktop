@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFileSync, existsSync, mkdirSync, chmodSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, chmodSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -65,6 +65,9 @@ const nodeLicense = process.env.LAD_LB_NODE_LICENSE || join(dirname(nodeBinary),
 if (!existsSync(nodeLicense)) throw new Error('Node distribution LICENSE is required (LAD_LB_NODE_LICENSE)');
 mkdirSync(join(staged, 'bin'), {recursive:true});
 const installedNode = join(staged, 'bin', targetPlatform === 'win32' ? 'node.exe' : 'node');
+// Local AI Desktop: avoid retaining the previous platform's Node binary when
+// this build script is run for a different package target.
+rmSync(join(staged, 'bin', targetPlatform === 'win32' ? 'node' : 'node.exe'), { force: true });
 copyFileSync(nodeBinary, installedNode);
 chmodSync(installedNode, 0o755);
 copyFileSync(nodeLicense, join(staged, 'NODE-LICENSE'));

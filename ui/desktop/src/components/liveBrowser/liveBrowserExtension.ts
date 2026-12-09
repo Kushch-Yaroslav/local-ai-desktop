@@ -42,7 +42,11 @@ export async function ensureLiveBrowserExtension(endpoint: { url: string; token:
   const { extensions } = await getConfiguredExtensions();
   const entry = extensions.find((e) => e.name === LIVE_BROWSER_EXTENSION_NAME);
   if (entry) {
-    if (entry.type === 'streamable_http' && entry.uri === uri) {
+    // The runtime may restart on the same port. URI equality alone must not
+    // retain the old bearer key.
+    if (entry.type === 'streamable_http' && entry.uri === uri &&
+        Object.entries(entry.headers ?? {}).some(([name,value])=>
+          name.toLowerCase()==='authorization' && value===`Bearer ${endpoint.token}`)) {
       if (!entry.enabled && entry.configKey) {
         await setConfigExtensionEnabled(entry.configKey, true);
       }

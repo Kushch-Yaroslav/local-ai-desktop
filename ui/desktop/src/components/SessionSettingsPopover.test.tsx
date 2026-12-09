@@ -557,6 +557,35 @@ describe('SessionSettingsPopover', () => {
     expect(window.electron.ggufApplyContext).not.toHaveBeenCalled();
   });
 
+  it('shows Inkling Thinking Off/On and every advertised reasoning effort', async () => {
+    snapshot.mockReturnValue(undefined);
+    window.electron.ggufList = vi.fn().mockResolvedValue([{ profile, available: true }]);
+    const efforts = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+    window.electron.ggufCapabilities = vi.fn().mockResolvedValue({
+      thinking: true,
+      nativeEfforts: true,
+      vision: true,
+      reasoning: {
+        thinkingSupported: true,
+        thinkingToggleSupported: true,
+        reasoningEffortSupported: true,
+        supportedEfforts: efforts,
+        status: 'available',
+      },
+    });
+
+    render(
+      <SessionSettingsPopover sessionId={null} provider="managed-provider" model="local-gguf" />,
+      { wrapper: IntlTestWrapper }
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Session settings' }));
+
+    expect(await screen.findByLabelText('Thinking')).toHaveValue('on');
+    expect(screen.getByRole('option', { name: 'Off' })).toBeInTheDocument();
+    const effortSelect = (await screen.findByLabelText('Reasoning effort')) as HTMLSelectElement;
+    expect(Array.from(effortSelect.options).map((option) => option.value)).toEqual(efforts);
+  });
+
   it('reports an unknown local capability and retries metadata inspection on reopening', async () => {
     snapshot.mockReturnValue(undefined);
     window.electron.ggufList = vi.fn().mockResolvedValue([{ profile, available: true }]);

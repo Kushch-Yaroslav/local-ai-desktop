@@ -220,10 +220,43 @@ fn http_client(
     headers: &HashMap<String, String>,
     timeout: Duration,
 ) -> ExtensionResult<reqwest::Client> {
+    // Modified for Local AI Desktop: pin the Windows-host MCP certificate and keep its pin header local.
+    let mut request_headers = headers.clone();
+    let certificate_header = request_headers
+        .keys()
+        .find(|key| key.eq_ignore_ascii_case("x-local-ai-mcp-certificate"))
+        .cloned();
+    let certificate_pem = certificate_header.and_then(|key| request_headers.remove(&key));
+
     #[allow(unused_mut)]
     let mut builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .default_headers(header_map(headers)?);
+        .default_headers(header_map(&request_headers)?);
+
+    #[cfg(any(feature = "rustls-tls", feature = "native-tls"))]
+    if let Some(certificate_pem) = certificate_pem {
+        use base64::Engine as _;
+
+        let certificate_pem = base64::engine::general_purpose::STANDARD
+            .decode(certificate_pem)
+            .map_err(|_| {
+                ExtensionError::ConfigError(
+                    "invalid Local AI Desktop MCP certificate pin".to_string(),
+                )
+            })?;
+        let certificate = reqwest::Certificate::from_pem(&certificate_pem).map_err(|_| {
+            ExtensionError::ConfigError("invalid Local AI Desktop MCP certificate pin".to_string())
+        })?;
+        builder = builder.tls_certs_only([certificate]);
+    }
+
+    #[cfg(not(any(feature = "rustls-tls", feature = "native-tls")))]
+    if certificate_pem.is_some() {
+        return Err(ExtensionError::ConfigError(
+            "Windows-host MCP certificates require a TLS-enabled Goose build".to_string(),
+        ));
+    }
+
     #[cfg(target_os = "linux")]
     {
         builder = builder.tcp_user_timeout(Some(timeout));

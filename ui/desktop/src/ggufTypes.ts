@@ -5,6 +5,7 @@ export interface GgufProfile {
   model: string;
   executable: string;
   backend?: 'external' | 'native';
+  engine?: 'strata';
   gpuLayers: number;
   context: number;
   providerId?: string;

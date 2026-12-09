@@ -312,9 +312,42 @@ impl ApiClient {
     }
 
     fn client_builder(timeout: Duration) -> reqwest::ClientBuilder {
-        Client::builder()
+        let mut builder = Client::builder()
             .connect_timeout(Duration::from_secs(DEFAULT_CONNECT_TIMEOUT_SECS))
-            .read_timeout(timeout)
+            .read_timeout(timeout);
+
+        // Local AI Desktop addition: Tor-only is opt-in and applies to managed
+        // provider clients. The SOCKS5h proxy resolves destination names through Tor.
+        if std::env::var("GOOSE_TOR_ONLY").is_ok_and(|value| value == "1") {
+            let configured_proxy = std::env::var("GOOSE_TOR_SOCKS5H")
+                .ok()
+                .filter(|value| value.starts_with("socks5h://"));
+            let proxy_url = configured_proxy
+                .as_deref()
+                .unwrap_or("socks5h://127.0.0.1:9050");
+            let proxy_url = url::Url::parse(proxy_url)
+                .or_else(|_| url::Url::parse("socks5h://127.0.0.1:9050"))
+                .expect("the built-in SOCKS5h proxy address is valid");
+            let proxy = reqwest::Proxy::custom(move |url| {
+                let is_loopback = match url.host() {
+                    Some(Host::Domain(domain)) => {
+                        domain.eq_ignore_ascii_case("localhost")
+                            || domain.to_ascii_lowercase().ends_with(".localhost")
+                    }
+                    Some(Host::Ipv4(address)) => address.is_loopback(),
+                    Some(Host::Ipv6(address)) => address.is_loopback(),
+                    None => false,
+                };
+                if is_loopback {
+                    None
+                } else {
+                    Some(proxy_url.clone())
+                }
+            });
+            builder = builder.proxy(proxy);
+        }
+
+        builder
     }
 
     /// Build a reqwest client that honors the same custom CA and client

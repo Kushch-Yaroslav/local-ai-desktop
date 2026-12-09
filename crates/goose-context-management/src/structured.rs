@@ -1,3 +1,5 @@
+// Modified for Local AI Desktop: accept compaction JSON with or without an
+// analysis wrapper and handle quoted terminators inside JSON strings.
 use crate::templates::{self, COMPACTION_SUMMARY_TEMPLATE};
 use goose_provider_types::json::safely_parse_json;
 use serde::{Deserialize, Serialize};
@@ -193,16 +195,18 @@ impl StructuredSummary {
 }
 
 /// Candidate JSON documents in the model's response, tried in order until one
-/// parses: after each `</analysis>` terminator (last first) the
-/// post-terminator ```json fences (last first) then a leading object, and
-/// finally a leading object of the whole text.
+/// parses: after each `</analysis>` terminator (last first), then from the
+/// start of the text, the ```json fences (last first) then a leading object,
+/// and finally a leading object of the whole text.
 ///
-/// Terminators before the last are retried because the summary JSON may
-/// itself quote `</analysis>` (e.g. a session editing compaction prompts),
-/// hiding the real terminator from a plain rfind. Such a candidate is
-/// accepted only if it contains every later terminator occurrence - proof
-/// they were quoted inside it - so a fenced example inside the scratchpad,
-/// which precedes the real terminator, can never leak through.
+/// Compaction prompts no longer request an `<analysis>` block because some
+/// models refuse to provide reasoning in their output. Terminator handling
+/// remains for older user-overridden templates and models that still emit one.
+/// The start of the text is retried because JSON without an analysis block may
+/// itself quote `</analysis>`, hiding the JSON from a plain rfind. A candidate
+/// is accepted only if it contains every later terminator occurrence - proof
+/// they were quoted inside it - so a fenced example inside a scratchpad cannot
+/// leak through.
 ///
 /// Every candidate must sit directly at its marker and brace-balance to a
 /// close. Anything looser erodes the lossless fallback: JSON merely quoted in
@@ -216,13 +220,12 @@ impl StructuredSummary {
 fn json_candidates(text: &str) -> Vec<&str> {
     const TERMINATOR: &str = "</analysis>";
 
-    let mut cuts: Vec<usize> = text
-        .match_indices(TERMINATOR)
-        .map(|(idx, _)| idx + TERMINATOR.len())
+    let cuts: Vec<usize> = std::iter::once(0)
+        .chain(
+            text.match_indices(TERMINATOR)
+                .map(|(idx, _)| idx + TERMINATOR.len()),
+        )
         .collect();
-    if cuts.is_empty() {
-        cuts.push(0);
-    }
 
     let mut candidates: Vec<&str> = Vec::new();
     for &cut in cuts.iter().rev() {
@@ -384,6 +387,23 @@ in {brace handling} and patched it.
             summary.files[0].summary,
             "Tightened the <analysis>...</analysis> instructions"
         );
+    }
+
+    #[test]
+    fn parses_fenced_json_without_analysis() {
+        let text = "```json\n{\"user_intent\": [\"Fix the parser bug\"], \"next_step\": \"Add a regression test\"}\n```";
+        let summary = StructuredSummary::parse(text).expect("should parse without analysis");
+        assert_eq!(summary.user_intent, vec!["Fix the parser bug"]);
+        assert_eq!(summary.next_step.as_deref(), Some("Add a regression test"));
+    }
+
+    #[test]
+    fn quoted_terminator_without_analysis_does_not_hide_json() {
+        let text = "```json\n{\"user_intent\": [\"Rework the compaction prompt\"], \"files\": [{\"path\": \"prompts/compaction.md\", \"summary\": \"Removed </analysis> instructions\"}]}\n```";
+        let summary =
+            StructuredSummary::parse(text).expect("should parse JSON with quoted terminator");
+        assert_eq!(summary.user_intent, vec!["Rework the compaction prompt"]);
+        assert_eq!(summary.files[0].summary, "Removed </analysis> instructions");
     }
 
     #[test]

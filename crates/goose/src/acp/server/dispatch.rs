@@ -483,7 +483,7 @@ impl HandleDispatchFrom<Client> for AcpConnectionHandler {
                         match message {
                             Dispatch::Request(req, responder) => {
                                 let request_cx = cx.clone();
-                                cx.spawn(async move {
+                        cx.spawn(async move {
                                     match connection
                                         .dispatch_custom_request(
                                             &request_cx,

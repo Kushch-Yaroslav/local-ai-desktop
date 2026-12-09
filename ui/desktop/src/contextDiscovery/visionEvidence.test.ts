@@ -1,17 +1,15 @@
 // Regression fixture uses sanitized real 5047748 startup allocation lines.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseLlamaAllocationLog } from './contextEstimate';
 import { buildArguments } from '../ggufConfig';
-const fixturePath = 'src/contextDiscovery/fixtures/qwen35-text-mtp-5047748.log';
-const hasLocalEvidence = existsSync(fixturePath);
-const text = hasLocalEvidence ? readFileSync(fixturePath, 'utf8') : '';
+const text = readFileSync('src/contextDiscovery/fixtures/qwen35-text-mtp-5047748.log', 'utf8');
 const projector = '/models/mmproj.gguf';
 const args = ['--spec-type', 'draft-mtp'];
 const visionLines = `clip_model_loader: has vision encoder\nload_hparams: model size: 888.00 MiB\nreserve_compute_meta: CPU compute buffer size = 32.00 MiB\nsrv load_model: loaded multimodal model, '${projector}'\n`;
+const mtmdVisionLines = `mtmd_model_loader: has vision encoder\nload_hparams: model size: 888.00 MiB\nmtmd_backends: using CUDA0 backend\nmtmd_context:      CUDA0 compute buffer size =    96.00 MiB\nmtmd_context:        CPU compute buffer size =    24.00 MiB\nsrv load_model: loaded multimodal model, '${projector}'\n`;
 const vision = text.replace(/(?=^.*srv\s+load_model: initializing,)/m, visionLines);
-// Sanitized host-run evidence logs are local-only and intentionally ignored by Git.
-describe.skipIf(!hasLocalEvidence)('discovery Vision launch evidence', () => {
+describe('discovery Vision launch evidence', () => {
   it('accepts Vision Off without any projector mention and recognizes the renamed completion marker', () => {
     expect(text).not.toMatch(/mmproj|vision encoder/);
     const evidence = parseLlamaAllocationLog(text, args);
@@ -27,6 +25,16 @@ describe.skipIf(!hasLocalEvidence)('discovery Vision launch evidence', () => {
     expect(parseLlamaAllocationLog(vision, [...args, '--mmproj', '/wrong.gguf']).unknownReasons.join(' ')).toContain('выбранного визуального проектора');
     const failed = vision.replace(/^.*srv\s+server_run_i: model loaded.*$/m, 'CUDA allocation failed');
     expect(parseLlamaAllocationLog(failed, [...args, '--mmproj', projector]).unknownReasons.join(' ')).toContain('выбранного визуального проектора');
+  });
+  it('recognizes current mtmd projector allocation logs and accounts for host and CUDA memory', () => {
+    const mtmdVision = text.replace(/(?=^.*srv\s+load_model: initializing,)/m, mtmdVisionLines);
+    const baseline = parseLlamaAllocationLog(text, args);
+    const evidence = parseLlamaAllocationLog(mtmdVision, [...args, '--mmproj', projector]);
+    expect(evidence.unknownReasons).toEqual([]);
+    expect(evidence.visionPresent).toBe(true);
+    expect(evidence.allocations.weights.device! - baseline.allocations.weights.device!).toBe(888 * 1024 ** 2);
+    expect(evidence.allocations.compute.device! - baseline.allocations.compute.device!).toBe(96 * 1024 ** 2);
+    expect(evidence.allocations.compute.host! - baseline.allocations.compute.host!).toBe(24 * 1024 ** 2);
   });
   it('does not reuse Vision On evidence after switching to Off or another profile load', () => {
     const p = { name: 'model', model: '/models/target.gguf', executable: '/runtime/llama-server', context: 16384, gpuLayers: 999, projector };

@@ -4,6 +4,7 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 const { resolve } = require('path');
 
 const isLinuxVulkanBuild = process.env.GOOSE_DESKTOP_LINUX_VARIANT === 'vulkan';
+const isWindowsConnectClientBuild = process.env.ELECTRON_PLATFORM === 'win32';
 
 let cfg = {
   asar: true,
@@ -16,7 +17,9 @@ let cfg = {
     // Live Browser runtime: self-contained Node bundle + playwright-core data files
     // (resolved at runtime relative to the bundle location).
     'live-browser/dist/live-browser',
-    resolve(__dirname, '../../runtime/llama'),
+    // The Windows Connect client uses the Ubuntu-hosted model and does not need
+    // the Linux-only llama.cpp/CUDA bundle shipped with Linux desktop builds.
+    ...(isWindowsConnectClientBuild ? [] : [resolve(__dirname, '../../runtime/llama')]),
     resolve(__dirname, '../../LICENSE'),
     resolve(__dirname, '../../THIRD_PARTY_NOTICES.md'),
     resolve(__dirname, '../../THIRD_PARTY_NOTICES.local-ai-desktop.md'),

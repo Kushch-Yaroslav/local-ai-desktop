@@ -34,6 +34,19 @@ describe('reasoning control capability resolution', () => {
       status: 'available',
     });
   });
+  it('preserves Inkling template levels including Minimal and XHigh', () => {
+    expect(resolveReasoningControls({ managed: { thinking: true, nativeEfforts: true, reasoning: {
+      thinkingSupported: true,
+      thinkingToggleSupported: true,
+      reasoningEffortSupported: true,
+      supportedEfforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+      status: 'available',
+    } } })).toEqual({
+      thinkingToggle: true,
+      effortOptions: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+      status: 'available',
+    });
+  });
 
   it('shows Thinking and Effort only when the provider advertises an Off option and levels', () => {
     expect(

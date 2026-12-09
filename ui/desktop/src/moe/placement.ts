@@ -153,7 +153,7 @@ export async function placementPreview(p: GgufProfile, probe: RuntimeProbe) {
     cacheSupported:
       verifiedMoe(inspection) &&
       probe.flags.includes('--moe-cache-mib') &&
-      probe.version.includes('5047748') &&
+      ['5047748', '362ac92'].some((commit) => probe.version.includes(commit)) &&
       probe.gpuAvailable,
     sizes: [2048, 4096, 8192, 12288, 16384].filter(
       (n) => estimate.known && available !== null && n <= estimate.safeCacheMiB

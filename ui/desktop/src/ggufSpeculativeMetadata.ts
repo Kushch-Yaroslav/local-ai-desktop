@@ -5,6 +5,7 @@ export interface SpeculativeMetadata {
   values: Record<string, string | number | boolean>;
   thinkingToggle?: boolean;
   nativeQwenEfforts?: boolean;
+  supportedEfforts?: Array<'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'>;
   reasoningControlsPresent?: boolean;
   tokenizer: Record<string, string>;
   tensors: Record<string, { shape: number[]; type: number; bytes?: number; valid: boolean }>;
@@ -124,10 +125,17 @@ export async function readSpeculativeMetadata(file: string): Promise<Speculative
       if (digest) result.tokenizer[key] = digest.digest('hex');
       if (key === 'tokenizer.chat_template' && typeof item === 'string') {
         result.reasoningControlsPresent = /\b(?:enable_thinking|reasoning_effort)\b/.test(item);
-        result.thinkingToggle = /\bif\s+(?:not\s+)?enable_thinking\b|\benable_thinking\s+is\s+(?:not\s+)?defined\b/.test(item);
+        const explicitToggle = /\bif\s+(?:not\s+)?enable_thinking\b|\benable_thinking\s+is\s+(?:not\s+)?defined\b/.test(item);
         const guard = /resolved_reasoning_effort\s+not\s+in\s*\(([^)]*)\)/.exec(item)?.[1] ?? '';
-        const levels = [...guard.matchAll(/'([^']+)'/g)].map(match => match[1]);
-        result.nativeQwenEfforts = levels.length === 3 && ['low','medium','xhigh'].every(level => levels.includes(level));
+        const effortMap = /effort_map\s*=\s*\{([^}]*)\}/.exec(item)?.[1] ?? '';
+        const guardLevels = [...guard.matchAll(/'([^']+)'/g)].map(match => match[1]);
+        const levels = effortMap
+          ? [...effortMap.matchAll(/["']([^"']+)["']\s*:/g)].map(match => match[1])
+          : guardLevels;
+        const accepted = new Set(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+        result.supportedEfforts = [...new Set(levels.filter((level): level is NonNullable<SpeculativeMetadata['supportedEfforts']>[number] => accepted.has(level)))];
+        result.nativeQwenEfforts = guardLevels.length === 3 && ['low','medium','xhigh'].every(level => guardLevels.includes(level));
+        result.thinkingToggle = explicitToggle || levels.includes('none');
       }
       if (
         item !== undefined &&

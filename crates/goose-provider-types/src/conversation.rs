@@ -523,6 +523,53 @@ pub fn merge_consecutive_messages_for_request(messages: Vec<Message>) -> Vec<Mes
     merge_consecutive(messages, true).0
 }
 
+/// Hard cap on conversation messages sent in a single provider request.
+///
+/// Some gateways reject requests whose `messages` list is too long with HTTP
+/// 400. The Goose Secure VSOCK proxy accepts at most 512 entries, counting
+/// the leading system message the provider appends, so 511 conversation
+/// messages plus that system message stays within the limit.
+pub const MAX_PROVIDER_REQUEST_MESSAGES: usize = 511;
+
+/// Trims the oldest messages so the request fits within `limit` entries.
+///
+/// Trimming never orphans a tool response: if the first retained message
+/// answers a tool call whose request was dropped, the cut point advances
+/// until the pair is whole again. Returns the input unchanged when it already
+/// fits within the limit.
+pub fn cap_provider_messages(mut messages: Vec<Message>, limit: usize) -> Vec<Message> {
+    if limit == 0 || messages.len() <= limit {
+        return messages;
+    }
+    let mut cut = messages.len() - limit;
+    while cut < messages.len() {
+        let orphaned_response = messages[cut].content.iter().any(|content| {
+            let MessageContentBlock::ToolResponse(response) = content else {
+                return false;
+            };
+            !messages[cut..].iter().any(|message| {
+                message.content.iter().any(|inner| {
+                    matches!(
+                        inner,
+                        MessageContentBlock::ToolRequest(request)
+                            if request.id == response.id
+                    )
+                })
+            })
+        });
+        if !orphaned_response {
+            break;
+        }
+        cut += 1;
+    }
+    if cut == 0 || cut >= messages.len() {
+        // Nothing can be cut without orphaning tool responses; keep the
+        // request intact rather than sending an empty one.
+        return messages;
+    }
+    messages.split_off(cut)
+}
+
 fn merge_consecutive(
     messages: Vec<Message>,
     across_visibility: bool,
@@ -2011,6 +2058,75 @@ mod tests {
                 assert_eq!(c.text, "and now text");
             }
             other => panic!("unexpected content shape: {:?}", other),
+        }
+    }
+
+    fn tool_pair(request_id: &str) -> Vec<Message> {
+        vec![
+            Message::assistant().with_tool_request(
+                request_id,
+                Ok(
+                    CallToolRequestParams::new("developer__shell").with_arguments(object!({
+                        "command": "ls"
+                    })),
+                ),
+            ),
+            Message::user().with_tool_response(
+                request_id,
+                Ok(rmcp::model::CallToolResult::success(vec![
+                    rmcp::model::ContentBlock::text("output"),
+                ])),
+            ),
+        ]
+    }
+
+    #[test]
+    fn cap_keeps_short_conversations_untouched() {
+        let messages = vec![
+            Message::user().with_text("one"),
+            Message::assistant().with_text("two"),
+            Message::user().with_text("three"),
+        ];
+        let capped = crate::conversation::cap_provider_messages(messages.clone(), 127);
+        assert_eq!(capped, messages);
+    }
+
+    #[test]
+    fn cap_trims_the_oldest_messages() {
+        let mut messages = Vec::new();
+        for index in 0..130 {
+            messages.push(Message::user().with_text(format!("user {index}")));
+            messages.push(Message::assistant().with_text(format!("assistant {index}")));
+        }
+        let capped = crate::conversation::cap_provider_messages(messages, 127);
+        // cut = 260 - 127 = 133, which is the assistant message of pair 66.
+        assert_eq!(capped.len(), 127);
+        assert_eq!(capped[0].content[0].as_text().unwrap(), "assistant 66");
+    }
+
+    #[test]
+    fn cap_does_not_orphan_tool_responses() {
+        // 130 pairs: trimming to 127 would land inside a pair.
+        let mut messages = Vec::new();
+        for index in 0..130 {
+            messages.extend(tool_pair(&format!("id-{index}")));
+        }
+        let capped = crate::conversation::cap_provider_messages(messages, 127);
+        assert!(capped.len() <= 128);
+        let request_ids: std::collections::HashSet<&str> = capped
+            .iter()
+            .flat_map(|message| &message.content)
+            .filter_map(|content| match content {
+                MessageContentBlock::ToolRequest(request) => Some(request.id.as_str()),
+                _ => None,
+            })
+            .collect();
+        for message in &capped {
+            for content in &message.content {
+                if let MessageContentBlock::ToolResponse(response) = content {
+                    assert!(request_ids.contains(response.id.as_str()));
+                }
+            }
         }
     }
 }

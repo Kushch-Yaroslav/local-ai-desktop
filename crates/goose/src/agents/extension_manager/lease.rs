@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: owner admission fences every tool dispatch.
 //! A lease keeps the slots and tool catalog it was resolved with, so a held
 //! lease is unaffected by selection changes and tool-list changes; only a newly
 //! resolved lease sees them.

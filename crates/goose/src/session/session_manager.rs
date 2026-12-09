@@ -1,4 +1,3 @@
-// Modified for Local AI Desktop: safely delete parent sessions and their child histories.
 use crate::agents::Container;
 use crate::config::paths::Paths;
 use crate::config::ExtensionConfig;
@@ -71,8 +70,16 @@ pub enum SessionType {
     Acp,
 }
 
+// Modified for Local AI Desktop: shared LAN sessions can use volatile server storage.
+pub(crate) fn session_data_dir() -> PathBuf {
+    std::env::var_os("GOOSE_SESSION_DATA_DIR")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(Paths::data_dir)
+}
+
 static SESSION_STORAGE: LazyLock<Arc<SessionStorage>> =
-    LazyLock::new(|| Arc::new(SessionStorage::new(Paths::data_dir())));
+    LazyLock::new(|| Arc::new(SessionStorage::new(session_data_dir())));
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Session {

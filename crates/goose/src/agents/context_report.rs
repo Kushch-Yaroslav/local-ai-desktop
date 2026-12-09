@@ -1,4 +1,3 @@
-// Modified for Local AI Desktop: report the managed subagent's effective context.
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 

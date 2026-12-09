@@ -46,7 +46,7 @@ export function rememberSessionConfiguration(
   }
   const effort = data.configOptions?.find((option) => option.id === 'thinking_effort');
   if (effort) {
-    const valid = ['off', 'low', 'medium', 'high', 'max'];
+    const valid = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
     if (effort.options)
       next.efforts = effort.options.flatMap((option) =>
         option.value && valid.includes(option.value) ? [option.value as ThinkingEffort] : []

@@ -6,6 +6,20 @@ import path from 'node:path';
 import { recoverInterruptedStorage, verifyCommittedStorageSync } from './storageService';
 import { readStorageConfiguration } from './storagePaths';
 import { readWorkerRequest, requestIsActive } from './storageWorkerProtocol';
+if (process.env.LOCAL_AI_DESKTOP_DEV_ROOT) {
+  // Test/development roots must be selected before reading the user's storage
+  // configuration, otherwise an existing storage migration could redirect the
+  // packaged test instance back into production data.
+  const devRoot = process.env.LOCAL_AI_DESKTOP_DEV_ROOT;
+  if (!path.isAbsolute(devRoot)) throw new Error('Development data root must be absolute');
+  process.env.XDG_CONFIG_HOME = path.join(devRoot, 'config');
+  process.env.XDG_DATA_HOME = path.join(devRoot, 'data');
+  process.env.XDG_CACHE_HOME = path.join(devRoot, 'cache');
+  process.env.XDG_STATE_HOME = path.join(devRoot, 'state');
+  process.env.GOOSE_PATH_ROOT = path.join(devRoot, 'goose-backend');
+  app.setPath('userData', path.join(devRoot, 'electron'));
+}
+
 const worker = process.env.LOCAL_AI_DESKTOP_STORAGE_WORKER;
 if (worker) {
   // Chromium in this process must never open the user's original profile.
@@ -43,7 +57,14 @@ if (worker) {
       recoverInterruptedStorage(configHome);
       readStorageConfiguration(configHome); // Mounted volumes must be checked before any state is opened.
       verifyCommittedStorageSync(configHome);
-      void import('./desktopMain');
+      // Modified for Local AI Desktop: async module startup failures must not
+      // leave a windowless process owning the application's instance lock.
+      void import('./desktopMain').catch(async (error) => {
+        console.error('Desktop startup failed', error);
+        await app.whenReady();
+        dialog.showErrorBox('Local AI Desktop startup failed', String(error));
+        app.exit(1);
+      });
     } catch (error) {
       void app.whenReady().then(async () => {
         const answer = await dialog.showMessageBox({

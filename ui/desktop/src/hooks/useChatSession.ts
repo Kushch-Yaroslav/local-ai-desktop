@@ -1,4 +1,3 @@
-import { pendingDescription } from '../components/liveBrowser/pendingContext';
 // Modified for Local AI Desktop: scope Live Browser context to its chat.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { defineMessages, useIntl } from '../i18n';
@@ -145,20 +144,13 @@ export function useChatSession({
   );
 
   const submitToAcpSession = useCallback(
-    async (
-      targetSessionId: string,
-      userMessage: Message,
-      pending?: import('../components/liveBrowser/pendingContext').PendingSelection | null
-    ) => {
+    async (targetSessionId: string, userMessage: Message) => {
       await acpChatSessionController.submitMessage(targetSessionId, userMessage, {
         getCurrentSnapshot: () =>
           targetSessionId === sessionId
             ? getCurrentSnapshot()
             : acpChatSessionStore.getSnapshot(targetSessionId),
-        onFinish: (outcome) => {
-          if (outcome.status === 'failed' && pending) setPendingSelection(pending, targetSessionId);
-          return onFinish(outcome);
-        },
+        onFinish,
       });
     },
     [getCurrentSnapshot, onFinish, sessionId]
@@ -193,10 +185,8 @@ export function useChatSession({
       // geometry, viewport/DPR, scroll, DOM anchors, diagnostics and the
       // Canvas/SVG screenshot-only limits, so the agent understands what
       // "fix this" refers to even with Vision Off.
-      const description = pendingDescription(sessionId);
       const pendingSelection = consumePendingSelection(sessionId);
-      const descriptionOnly = !userMessage.trim() && Boolean(description);
-      const effectiveMessage = descriptionOnly ? description : userMessage;
+      const effectiveMessage = userMessage;
       const effectiveImages = images;
 
       const currentSnapshot = getCurrentSnapshot();
@@ -239,11 +229,6 @@ export function useChatSession({
       const newMessage = hasNewMessage
         ? createUserMessage(effectiveMessage, effectiveImages)
         : lastMessage;
-      if (descriptionOnly && hasNewMessage) {
-        // Persist visible user prose, while the registry projects the task once.
-        for (const block of newMessage.content)
-          if (block.type === 'text') block.annotations = { audience: ['user'] };
-      }
       if (pendingSelection && hasNewMessage) {
         for (const attachment of pendingSelection.attachments ?? [])
           newMessage.content.push(attachmentBlock(attachment));
@@ -258,12 +243,7 @@ export function useChatSession({
         acpChatSessionActions.setMessages(sessionId, messagesForStore);
       }
 
-      try {
-        await submitToAcpSession(sessionId, newMessage, pendingSelection);
-      } catch (error) {
-        if (pendingSelection) setPendingSelection(pendingSelection, sessionId);
-        throw error;
-      }
+      await submitToAcpSession(sessionId, newMessage);
     },
     [getCurrentSnapshot, sessionId, submitToAcpSession]
   );

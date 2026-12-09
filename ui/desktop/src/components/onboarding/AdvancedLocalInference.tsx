@@ -67,7 +67,7 @@ export default function AdvancedLocalInference({
     if (profile.id) void window.electron.ggufDiscoveryCatalog(profile.id).then(c => { if (alive) setRuntimeContext(c.selectedContext); }).catch(() => {});
     return () => { alive = false; };
   }, [profile.id, state]);
-  const reload = async () => setEntries(await window.electron.ggufList());
+  const reload = async () => setEntries((await window.electron.ggufList()).filter(({ profile }) => profile.engine !== 'strata'));
   useEffect(() => {
     const refresh = () => {
       void reload().catch(setError);

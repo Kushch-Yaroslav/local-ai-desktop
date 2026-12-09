@@ -143,9 +143,17 @@ pub async fn complete_one_shot(
 ) -> Result<(Message, ProviderUsage), ProviderError> {
     let one_shot_model_config = one_shot_model_config(model_config.clone());
 
+    // Same gateway message-limit guard as the inference path: one-shot tasks
+    // such as compaction summarization replay the conversation history and
+    // must not exceed the provider's hard message cap either.
+    let capped_messages = crate::conversation::cap_provider_messages(
+        messages.to_vec(),
+        crate::conversation::MAX_PROVIDER_REQUEST_MESSAGES,
+    );
+
     crate::session_context::with_session_id(
         Some(session_id.to_string()),
-        provider.complete(&one_shot_model_config, system, messages, tools),
+        provider.complete(&one_shot_model_config, system, &capped_messages, tools),
     )
     .await
 }

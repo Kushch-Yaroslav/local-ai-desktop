@@ -120,7 +120,8 @@ export function parseLlamaAllocationLog(text: string, runtimeArguments?: readonl
   let visionPresent: boolean | null = null;
   let modelPath: string | null = null;
   let visionWeightsBytes = 0;
-  let visionComputeBytes = 0;
+  let visionWeightLocation: AllocationLocation = 'host';
+  const visionComputeBytes: Partial<Record<AllocationLocation, number>> = {};
   let targetKvSummaryBytes: number | null = null;
   let speculativeKvSummaryBytes: number | null = null;
   let targetRsSummaryBytes: number | null = null;
@@ -153,7 +154,9 @@ export function parseLlamaAllocationLog(text: string, runtimeArguments?: readonl
     const loadedPath = line.match(/srv\s+load_model: loading model ['"](.+?)['"]/i)?.[1]
       ?? line.match(/llama_model_loader: loaded meta data .* from (.+?) \(version GGUF/i)?.[1];
     if (loadedPath && currentPhase === 'target') modelPath = loadedPath;
-    if (/clip_model_loader: has vision encoder/i.test(line)) { visionPresent = true; inVisionSection = true; }
+    if (/(?:clip|mtmd)_model_loader: has vision encoder/i.test(line)) { visionPresent = true; inVisionSection = true; }
+    const mtmdBackend = line.match(/mtmd_backends: using (\S+) backend/i)?.[1];
+    if (mtmdBackend) visionWeightLocation = locationOf(mtmdBackend) ?? visionWeightLocation;
     if (/srv.*load_model: initializing,/i.test(line)) {
       const context = line.match(/\bn_ctx_slot\s*=\s*(\d+)\b/i)?.[1];
       if (context) latestContextFromServer = Number(context);
@@ -210,7 +213,13 @@ export function parseLlamaAllocationLog(text: string, runtimeArguments?: readonl
     }
 
     if (inVisionSection && /load_hparams: model size:/i.test(line) && totalSize !== null) visionWeightsBytes = Math.max(visionWeightsBytes, totalSize);
-    if (/reserve_compute_meta:.*CPU compute buffer size/i.test(line) && totalSize !== null) visionComputeBytes = Math.max(visionComputeBytes, totalSize);
+    if (totalSize !== null && /reserve_compute_meta:.*CPU compute buffer size/i.test(line)) {
+      visionComputeBytes.host = Math.max(visionComputeBytes.host ?? 0, totalSize);
+    }
+    if (totalSize !== null && /mtmd_context:.*compute buffer size/i.test(line)) {
+      const location = locationOf(line);
+      if (location) visionComputeBytes[location] = Math.max(visionComputeBytes[location] ?? 0, totalSize);
+    }
 
     let kind: AllocationKind | null = null;
     if (/llama_kv_cache:.*KV buffer size/i.test(line)) kind = currentPhase === 'speculative' ? 'speculativeKv' : 'kv';
@@ -289,8 +298,10 @@ export function parseLlamaAllocationLog(text: string, runtimeArguments?: readonl
     targetRsSummaryBytes = 0;
   }
 
-  if (visionWeightsBytes > 0) allocations.weights.host = (allocations.weights.host ?? 0) + visionWeightsBytes;
-  if (visionComputeBytes > 0) allocations.compute.host = (allocations.compute.host ?? 0) + visionComputeBytes;
+  if (visionWeightsBytes > 0) allocations.weights[visionWeightLocation] = (allocations.weights[visionWeightLocation] ?? 0) + visionWeightsBytes;
+  for (const location of ['host', 'device'] as const) {
+    if (visionComputeBytes[location]) allocations.compute[location] = (allocations.compute[location] ?? 0) + visionComputeBytes[location]!;
+  }
   if (Object.keys(allocations.output).length) {
     allocations.output.host ??= 0;
     allocations.output.device ??= 0;

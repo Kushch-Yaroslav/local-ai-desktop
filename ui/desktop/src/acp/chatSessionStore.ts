@@ -15,6 +15,7 @@ import type { ElicitationStatus } from './adapter/elicitations';
 import { cloneMessage } from './adapter/shared';
 import type { AcpElicitationRequest } from './elicitationRequests';
 import type { AcpPermissionRequest } from './permissionRequestTypes';
+import { scheduleRemoteSessionArchiveSave } from '../remoteSessionArchive';
 
 export interface AcpChatSessionSnapshot {
   session: Session | undefined;
@@ -145,13 +146,14 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
     }
     return snapshotFromEntry(entry);
   };
-  const getActivitySnapshots: AcpChatSessionStore['getActivitySnapshots'] = () => [...sessionsById.values()].map((entry) => ({
-    session: entry.session,
-    chatState: entry.chatState,
-    activePromptAttemptId: entry.activePromptAttemptId,
-    activeRunId: entry.activeRunId,
-    pendingCancelPromptAttemptId: entry.pendingCancelPromptAttemptId,
-  }));
+  const getActivitySnapshots: AcpChatSessionStore['getActivitySnapshots'] = () =>
+    [...sessionsById.values()].map((entry) => ({
+      session: entry.session,
+      chatState: entry.chatState,
+      activePromptAttemptId: entry.activePromptAttemptId,
+      activeRunId: entry.activeRunId,
+      pendingCancelPromptAttemptId: entry.pendingCancelPromptAttemptId,
+    }));
 
   const subscribe: AcpChatSessionStoreInternal['subscribe'] = (sessionId, listener) => {
     const listeners = listenersBySessionId.get(sessionId) ?? new Set<SnapshotListener>();
@@ -211,6 +213,7 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
   const notify = (sessionId: string, entry: StoreEntry): AcpChatSessionSnapshot => {
     const snapshot = snapshotFromEntry(entry);
     entry.lastSnapshot = snapshot;
+    scheduleRemoteSessionArchiveSave(sessionId, entry.session, snapshot.messages);
     const listeners = listenersBySessionId.get(sessionId);
     if (listeners) {
       for (const listener of listeners) {

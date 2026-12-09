@@ -5595,16 +5595,16 @@
     "defaultMessage": "On"
   },
   "gguf.effectiveContext": {
-    "defaultMessage": "Effektiver Kontext dieser Anfrage: {context} Token"
+    "defaultMessage": "Effective request context: {context} tokens"
   },
   "gguf.inferenceQueue": {
-    "defaultMessage": "Inferenzwarteschlange: {active} aktiv, {waiting} wartend, Kapazität {capacity}"
+    "defaultMessage": "Inference queue: {active} active, {waiting} waiting, capacity {capacity}"
   },
   "gguf.lastRuntimeFailure": {
-    "defaultMessage": "Letzter Laufzeitfehler: {kind} {status}"
+    "defaultMessage": "Last runtime failure: {kind} {status}"
   },
   "gguf.slotStatus": {
-    "defaultMessage": "Server-Slots: {slots}; gemeinsamer KV-Cache: {unified}"
+    "defaultMessage": "Server slots: {slots}; unified KV: {unified}"
   },
   "navigationPanel.cancel": {
     "defaultMessage": "Cancel"
@@ -5698,5 +5698,8 @@
   },
   "subagentMonitor.waiting": {
     "defaultMessage": "Waiting"
+  },
+  "sessionSettings.minimal": {
+    "defaultMessage": "Minimal"
   }
 }

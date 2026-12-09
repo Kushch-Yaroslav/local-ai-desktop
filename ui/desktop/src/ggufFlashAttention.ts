@@ -22,7 +22,7 @@ export function compatibleFlashAttentionDefault(
     !probe.gpuAvailable ||
     !/^\s*CUDA\S*\s*:/m.test(probe.devices) ||
     !probe.flags.includes('--flash-attn') ||
-    !['d1d3c33', '5047748'].some(commit => probe.version.includes(commit)) ||
+    !['d1d3c33', '5047748', '362ac92'].some(commit => probe.version.includes(commit)) ||
     metadata.architecture !== 'qwen35'
   )
     return profile;

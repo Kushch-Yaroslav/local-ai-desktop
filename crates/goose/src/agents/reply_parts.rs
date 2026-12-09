@@ -12,7 +12,10 @@ use tracing::debug;
 use super::gen_ai_telemetry;
 use crate::config::Config;
 use crate::conversation::message::{Message, MessageContent};
-use crate::conversation::{fix_conversation, merge_consecutive_messages_for_request, Conversation};
+use crate::conversation::{
+    cap_provider_messages, fix_conversation, merge_consecutive_messages_for_request, Conversation,
+    MAX_PROVIDER_REQUEST_MESSAGES,
+};
 #[cfg(test)]
 use crate::providers::base::stream_from_single_message;
 use crate::providers::base::{MessageStream, Provider};
@@ -276,6 +279,15 @@ pub(crate) async fn stream_response_from_provider(
     } else {
         filtered_messages
     };
+
+    // Gateways (e.g. the Goose Secure VSOCK proxy) reject requests whose
+    // message list exceeds a hard limit with HTTP 400. Long sessions grow
+    // past it even when auto-compaction has not kicked in, so trim the
+    // oldest history instead of failing the whole request.
+    let messages_for_provider = Conversation::new_unvalidated(cap_provider_messages(
+        messages_for_provider.messages().clone(),
+        MAX_PROVIDER_REQUEST_MESSAGES,
+    ));
     let span = tracing::Span::current();
     gen_ai_telemetry::record_request_params(&span, &model_config);
     let capture_message_content = gen_ai_telemetry::capture_message_content();

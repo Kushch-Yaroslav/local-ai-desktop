@@ -38,7 +38,8 @@ chrono = { workspace = true }
 futures = { workspace = true }
 goose-provider-types = { version = "0.1.0-alpha.13", path = "../goose-provider-types", default-features = false }
 goose-local-inference = { version = "0.1.0-alpha.13", path = "../goose-local-inference", default-features = false, optional = true }
-reqwest = { workspace = true, features = ["json", "stream"] }
+# Local AI Desktop: enable SOCKS5h for opt-in Tor-only provider transport.
+reqwest = { workspace = true, features = ["json", "stream", "socks"] }
 rmcp = { workspace = true, features = ["server", "macros"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -5595,16 +5595,16 @@
     "defaultMessage": "On"
   },
   "gguf.effectiveContext": {
-    "defaultMessage": "Konteks permintaan efektif: {context} token"
+    "defaultMessage": "Effective request context: {context} tokens"
   },
   "gguf.inferenceQueue": {
-    "defaultMessage": "Antrean inferensi: {active} aktif, {waiting} menunggu, kapasitas {capacity}"
+    "defaultMessage": "Inference queue: {active} active, {waiting} waiting, capacity {capacity}"
   },
   "gguf.lastRuntimeFailure": {
-    "defaultMessage": "Kesalahan runtime terakhir: {kind} {status}"
+    "defaultMessage": "Last runtime failure: {kind} {status}"
   },
   "gguf.slotStatus": {
-    "defaultMessage": "Slot server: {slots}; KV terpadu: {unified}"
+    "defaultMessage": "Server slots: {slots}; unified KV: {unified}"
   },
   "navigationPanel.cancel": {
     "defaultMessage": "Cancel"
@@ -5698,5 +5698,8 @@
   },
   "subagentMonitor.waiting": {
     "defaultMessage": "Waiting"
+  },
+  "sessionSettings.minimal": {
+    "defaultMessage": "Minimal"
   }
 }

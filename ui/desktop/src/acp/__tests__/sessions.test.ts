@@ -300,7 +300,9 @@ describe('ACP sessions', () => {
         }),
       });
 
-    await expect(acpDeleteSessionTree('parent')).rejects.toBeInstanceOf(ActiveSessionDeletionError);
+    await expect(acpDeleteSessionTree('parent')).rejects.toBeInstanceOf(
+      ActiveSessionDeletionError
+    );
     expect(client.connection.agent.request).not.toHaveBeenCalled();
   });
 

@@ -1743,7 +1743,7 @@
     "defaultMessage": "Vision / projector"
   },
   "gguf.visionPair": {
-    "defaultMessage": "The projector architecture or projection dimension is incompatible with this Qwen model."
+    "defaultMessage": "The projector architecture or projection dimension is incompatible with this model."
   },
   "gitBranchIndicator.failedToSwitch": {
     "defaultMessage": "Failed to switch to {branch}"
@@ -6466,5 +6466,26 @@
   },
   "visionQuick.reload": {
     "defaultMessage": "Apply Vision / reload model"
+  },
+  "modelAndProviderContext.modelUnloadedMsg": {
+    "defaultMessage": "VRAM was released. Select a Goose Secure model to load it again."
+  },
+  "modelAndProviderContext.modelUnloadedTitle": {
+    "defaultMessage": "Model unloaded"
+  },
+  "sessionSettings.minimal": {
+    "defaultMessage": "Minimal"
+  },
+  "settings.torOnly.description": {
+    "defaultMessage": "Route model provider API requests from new app-managed chats through a SOCKS5h proxy."
+  },
+  "settings.torOnly.note": {
+    "defaultMessage": "Tor must already be running. If the proxy is unreachable, remote model requests fail instead of connecting directly. Local model servers on this computer remain reachable. Open chats keep their current backend; external ACP backends are not controlled here. Live voice is unavailable in Tor-only mode because its WebRTC media does not use SOCKS5h."
+  },
+  "settings.torOnly.proxyLabel": {
+    "defaultMessage": "SOCKS5h proxy address"
+  },
+  "settings.torOnly.title": {
+    "defaultMessage": "Tor-only"
   }
 }

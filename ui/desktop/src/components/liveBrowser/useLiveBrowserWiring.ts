@@ -1,3 +1,4 @@
+// Register the app-owned Live Browser runtime with Goose MCP.
 /**
  * useLiveBrowserWiring — panel-independent wiring of the Live Browser
  * runtime and its Goose MCP extension.

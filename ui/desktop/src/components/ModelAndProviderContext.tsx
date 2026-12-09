@@ -1,6 +1,14 @@
 // Modified for Local AI Desktop: restore profile endpoints without loading weights.
 import { synchronizeLocalProfiles } from '../acp/managedLocalProfiles';
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+} from 'react';
 import { toastError, toastSuccess } from '../toasts';
 import Model, { getProviderMetadata } from './settings/models/modelInterface';
 import type { ProviderMetadata } from '../types/providers';
@@ -17,6 +25,13 @@ import {
   getProviderDisplayName,
 } from './settings/models/predefinedModelsUtils';
 import { defineMessages, useIntl } from '../i18n';
+// Modified for Local AI Desktop: wait for fixed Goose Secure profiles to load before selecting them.
+import {
+  isGooseSecureModelProfileId,
+  canonicalGooseSecureModelProfileId,
+  GOOSE_SECURE_MODEL_PROVIDER_ID,
+  GOOSE_SECURE_UNLOAD_PROFILE_ID,
+} from '../secureModelProfiles';
 
 const i18n = defineMessages({
   unknownProviderTitle: {
@@ -34,6 +49,14 @@ const i18n = defineMessages({
   switchModelSuccess: {
     id: 'modelAndProviderContext.switchModelSuccess',
     defaultMessage: 'Successfully switched models -- using {model} from {provider}',
+  },
+  modelUnloadedTitle: {
+    id: 'modelAndProviderContext.modelUnloadedTitle',
+    defaultMessage: 'Model unloaded',
+  },
+  modelUnloadedMsg: {
+    id: 'modelAndProviderContext.modelUnloadedMsg',
+    defaultMessage: 'VRAM was released. Select a Goose Secure model to load it again.',
   },
   modelChangeFailed: {
     id: 'modelAndProviderContext.modelChangeFailed',
@@ -89,15 +112,32 @@ function patchAcpSessionProviderModel(
 export const ModelAndProviderProvider: React.FC<ModelAndProviderProviderProps> = ({ children }) => {
   const [currentModel, setCurrentModel] = useState<string | null>(null);
   const [currentProvider, setCurrentProvider] = useState<string | null>(null);
+  const restoredSecureProfile = useRef<string | null>(null);
   const intl = useIntl();
 
   const changeModel = useCallback(
     async (sessionId: string | null, model: Model) => {
-      const modelName = model.name;
       const providerName = model.provider;
+      const modelName =
+        providerName === GOOSE_SECURE_MODEL_PROVIDER_ID
+          ? (canonicalGooseSecureModelProfileId(model.name) ?? model.name)
+          : model.name;
       let phase = 'agent';
 
       try {
+        if (providerName === GOOSE_SECURE_MODEL_PROVIDER_ID) {
+          phase = 'secure-profile';
+          await window.electron.gooseSecureProfileSwitch(modelName);
+          restoredSecureProfile.current = modelName;
+          if (modelName === GOOSE_SECURE_UNLOAD_PROFILE_ID) {
+            toastSuccess({
+              title: intl.formatMessage(i18n.modelUnloadedTitle),
+              msg: intl.formatMessage(i18n.modelUnloadedMsg),
+            });
+            return true;
+          }
+        }
+
         if (sessionId) {
           const applied = await acpSetSessionProviderModel(
             sessionId,
@@ -222,13 +262,60 @@ export const ModelAndProviderProvider: React.FC<ModelAndProviderProviderProps> =
       await synchronizeLocalProfiles().catch((error) =>
         console.warn('Local profiles unavailable; retaining other Goose providers', String(error))
       );
-      const { model, provider } = await getCurrentModelAndProvider();
+      let { model, provider } = await getCurrentModelAndProvider();
+      if (!provider || !model) {
+        const profiles = await window.electron.ggufList().catch(() => []);
+        const bundled = profiles.find(({ profile, available }) =>
+          available && profile.id === 'strata-windows-qwen4-q6' && profile.providerId);
+        if (bundled?.profile.providerId) {
+          provider = bundled.profile.providerId;
+          model = 'local-gguf';
+          await acpSaveDefaults(provider, model);
+        }
+      }
+
+
+      // Host-side llama-server returns to its fixed default when the VM stops.
+      // Restore only a persisted, fixed Goose Secure profile through the existing
+      // authenticated inference-only IPC. The unload action intentionally stays
+      // unloaded and arbitrary provider/model values never reach this bridge.
+      if (provider === GOOSE_SECURE_MODEL_PROVIDER_ID) {
+        if (model === GOOSE_SECURE_UNLOAD_PROFILE_ID) {
+          restoredSecureProfile.current = model;
+        } else if (isGooseSecureModelProfileId(model)) {
+          const canonicalModel = canonicalGooseSecureModelProfileId(model) ?? model;
+          if (canonicalModel !== model) {
+            await acpSaveDefaults(provider, canonicalModel);
+            model = canonicalModel;
+          }
+          if (restoredSecureProfile.current !== canonicalModel) {
+            restoredSecureProfile.current = canonicalModel;
+            try {
+              await window.electron.gooseSecureProfileSwitch(canonicalModel);
+            } catch (error) {
+              restoredSecureProfile.current = null;
+              toastError({
+                title: intl.formatMessage(i18n.modelChangeFailed, {
+                  provider,
+                  model,
+                }),
+                msg: `${error}`,
+                traceback: errorMessage(error),
+              });
+              throw error;
+            }
+          }
+        }
+      } else {
+        restoredSecureProfile.current = null;
+      }
+
       setCurrentModel(model);
       setCurrentProvider(provider);
     } catch (_error) {
       console.error('Failed to refresh current model and provider:', _error);
     }
-  }, [getCurrentModelAndProvider]);
+  }, [getCurrentModelAndProvider, intl]);
 
   // Load initial model and provider on mount
   useEffect(() => {

@@ -85,17 +85,16 @@ Object.defineProperty(window, 'electron', {
       return Promise.resolve();
     }),
     reloadApp: vi.fn(),
+    liveBrowserRegister: vi.fn(() => Promise.resolve()),
+    liveBrowserStatus: vi.fn(() => Promise.resolve({ running: false })),
+    liveBrowserStart: vi.fn(() => Promise.resolve({ ok: false })),
+    liveBrowserWorkspaceRead: vi.fn(() => Promise.resolve(null)),
+    liveBrowserAdopt: vi.fn(() => Promise.resolve()),
     showMessageBox: vi.fn(() => Promise.resolve({ response: 0 })),
     getIsFullScreen: vi.fn(() => Promise.resolve(false)),
     logInfo: vi.fn(),
     logError: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
-    // Keep Live Browser wiring inert in renderer tests unless a test opts in.
-    liveBrowserStatus: vi.fn(() => Promise.resolve({ running: false })),
-    liveBrowserStart: vi.fn(() => Promise.resolve({ ok: false })),
-    liveBrowserRegister: vi.fn(() => Promise.resolve()),
-    liveBrowserWorkspaceRead: vi.fn(() => Promise.resolve(null)),
-    liveBrowserAdopt: vi.fn(() => Promise.resolve()),
   },
 });

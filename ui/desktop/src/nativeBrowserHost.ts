@@ -64,6 +64,11 @@ interface Entry {
 }
 type Shield = { view: WebContentsView; entry?: Entry };
 export class NativeBrowserHost {
+  private closingViews = new Set<WebContents>();
+  lifecycleActive() {
+    return this.entries.size + this.pending.size + this.shields.size +
+      this.shieldPending.size + this.closingViews.size + (this.server ? 1 : 0);
+  }
   private server?: Server;
   private sockets = new WebSocketServer({ noServer: true });
   private owners = new Map<string, WebContents>();
@@ -865,15 +870,22 @@ export class NativeBrowserHost {
     const win = entry.owner.isDestroyed() ? null : BrowserWindow.fromWebContents(entry.owner);
     if (win && !win.isDestroyed()) win.contentView.removeChildView(entry.container);
     if (!entry.view.webContents.isDestroyed())
-      entry.view.webContents.close({ waitForBeforeUnload: false });
+    {
+      const wc=entry.view.webContents;
+      this.closingViews.add(wc);wc.once('destroyed',()=>this.closingViews.delete(wc));
+      wc.close({ waitForBeforeUnload: false });
+    }
   }
   stop() {
     this.generation++;
+    this.token = '';
     for (const id of this.entries.keys()) void this.close(id);
     for (const shield of this.shields.values())
       if (!shield.view.webContents.isDestroyed())
         shield.view.webContents.close({ waitForBeforeUnload: false });
     this.shields.clear();
+    for (const peer of this.sockets.clients) peer.close();
+    this.server?.closeAllConnections();
     this.server?.close();
     this.server = undefined;
   }

@@ -21,6 +21,7 @@ export type View =
   | 'permission';
 
 export type ViewOptions = {
+  localEngine?: 'llama' | 'strata';
   section?: string;
   ggufProfileId?: string;
   showEnvVars?: boolean;

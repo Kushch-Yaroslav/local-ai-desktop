@@ -1,4 +1,5 @@
 //! Provider inference operation for the unrolled agent loop.
+// Modified for Local AI Desktop: close unadvertised tool calls before surfacing a provider streaming failure.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -177,13 +178,14 @@ pub fn chat_span(
 }
 
 fn is_empty_response(message: &Message) -> bool {
-    message.content.iter().all(|content| match content {
-        MessageContent::Text(text) => text.text.trim().is_empty(),
-        MessageContent::Thinking(thinking) => {
-            thinking.thinking.trim().is_empty() && thinking.signature.is_empty()
-        }
-        _ => false,
-    })
+    !message.metadata.output_token_limit_reached
+        && message.content.iter().all(|content| match content {
+            MessageContent::Text(text) => text.text.trim().is_empty(),
+            MessageContent::Thinking(thinking) => {
+                thinking.thinking.trim().is_empty() && thinking.signature.is_empty()
+            }
+            _ => false,
+        })
 }
 
 pub fn ends_with_successful_tool_response(messages: &[Message]) -> bool {
@@ -202,6 +204,69 @@ pub fn ends_with_successful_tool_response(messages: &[Message]) -> bool {
                 .as_ref()
                 .is_ok_and(|result| !result.is_error.unwrap_or(false))
         })
+}
+
+fn unadvertised_tool_responses(
+    reply: &Conversation,
+    tools: &[rmcp::model::Tool],
+) -> Option<Message> {
+    // Local AI's provider wrapper records the final advertised names after
+    // toolshim expansion. Use that list when present so generated toolshim
+    // calls are not mistaken for unavailable tools.
+    let mut available_tool_names = reply
+        .messages()
+        .iter()
+        .rev()
+        .find_map(|message| {
+            message
+                .metadata
+                .operation_note("llm", "advertised_tools")
+                .and_then(|value| {
+                    value.as_array().map(|names| {
+                        names
+                            .iter()
+                            .filter_map(|name| name.as_str().map(str::to_owned))
+                            .collect::<Vec<_>>()
+                    })
+                })
+        })
+        .unwrap_or_else(|| tools.iter().map(|tool| tool.name.to_string()).collect());
+    available_tool_names.sort_unstable();
+    available_tool_names.dedup();
+    let available_tools = available_tool_names.join(", ");
+    let mut tool_responses = Message::user();
+
+    for request in reply
+        .iter()
+        .filter(|message| message.role == rmcp::model::Role::Assistant)
+        .flat_map(|message| &message.content)
+        .filter_map(MessageContent::as_tool_request)
+        .filter(|request| !request.was_executed_externally())
+    {
+        let Ok(tool_call) = &request.tool_call else {
+            continue;
+        };
+        if available_tool_names
+            .iter()
+            .any(|name| name == tool_call.name.as_ref())
+        {
+            continue;
+        }
+
+        let text = format!(
+            "Tool '{}' was not available in this request. Available tools: [{available_tools}].",
+            tool_call.name
+        );
+        tool_responses.add_tool_response_with_metadata(
+            request.id.clone(),
+            Ok(rmcp::model::CallToolResult::error(vec![
+                rmcp::model::ContentBlock::text(text),
+            ])),
+            request.metadata.as_ref(),
+        );
+    }
+
+    (!tool_responses.content.is_empty()).then_some(tool_responses)
 }
 
 fn record_request_params(span: &tracing::Span, model_config: &ModelConfig) {
@@ -399,12 +464,21 @@ impl<'a, S: MaybeSync, E: InferenceEffect> InferenceRunner<'a, S, E> {
         emit.message(message);
     }
 
+    fn answer_unadvertised_tool_calls(&self, tools: &[rmcp::model::Tool], emit: &Emitter) {
+        let unadvertised = unadvertised_tool_responses(&self.output().accumulator, tools);
+        if let Some(tool_responses) = unadvertised {
+            self.emit_message(tool_responses, emit);
+        }
+    }
+
     fn error_outcome(
         &self,
         err: &ProviderError,
+        tools: &[rmcp::model::Tool],
         operation_logs: &mut Vec<String>,
         emit: &Emitter,
     ) -> Result<OperationResult<E>> {
+        self.answer_unadvertised_tool_calls(tools, emit);
         tracing::Span::current().record("error.type", err.telemetry_type());
         tracing::error!("LLM provider error: {err}");
         let mut message = Message::from_provider_error(err);
@@ -519,7 +593,14 @@ impl<S: MachineSession, E: InferenceEffect> Inference<S, E> for InferenceRunner<
 
             let mut stream = match stream {
                 Ok(stream) => stream,
-                Err(err) => return self.error_outcome(&err, &mut operation_logs, emit),
+                Err(err) => {
+                    return self.error_outcome(
+                        &err,
+                        &tools,
+                        &mut operation_logs,
+                        emit,
+                    )
+                }
             };
 
             let requested_model = model_config.model_name.clone();
@@ -541,7 +622,14 @@ impl<S: MachineSession, E: InferenceEffect> Inference<S, E> for InferenceRunner<
             while let Some(result) = stream.next().await {
                 let (msg_opt, usage_opt) = match result {
                     Ok(chunk) => chunk,
-                    Err(err) => return self.error_outcome(&err, &mut operation_logs, emit),
+                    Err(err) => {
+                        return self.error_outcome(
+                            &err,
+                            &tools,
+                            &mut operation_logs,
+                            emit,
+                        )
+                    }
                 };
                 if let Some(usage) = usage_opt {
                     record_chat_usage(&tracing::Span::current(), &usage);
@@ -669,5 +757,61 @@ mod tests {
     #[test]
     fn whitespace_only_text_is_an_empty_response() {
         assert!(is_empty_response(&Message::assistant().with_text(" \n\t ")));
+    }
+
+    #[test]
+    fn output_limit_marker_is_not_an_empty_response() {
+        let mut message = Message::assistant();
+        message.metadata.output_token_limit_reached = true;
+        assert!(!is_empty_response(&message));
+    }
+
+    #[test]
+    fn unadvertised_tool_calls_are_answered_with_available_tool_names() {
+        let tools = vec![rmcp::model::Tool::new(
+            "known",
+            "A known tool",
+            rmcp::object!({ "type": "object" }),
+        )];
+        let request = Message::assistant().with_tool_request(
+            "tool-1",
+            Ok(rmcp::model::CallToolRequestParams::new("missing")),
+        );
+        let reply = Conversation::new_unvalidated([request]);
+
+        let responses = unadvertised_tool_responses(&reply, &tools).expect("tool error response");
+        let response = responses
+            .content
+            .iter()
+            .find_map(MessageContent::as_tool_response)
+            .expect("matching tool response");
+        let result = response.tool_result.as_ref().expect("tool error result");
+        assert!(result.content.iter().any(|content| {
+            matches!(content, rmcp::model::ContentBlock::Text(text)
+                if text.text.contains("Tool 'missing' was not available")
+                    && text.text.contains("known"))
+        }));
+    }
+
+    #[test]
+    fn local_toolshim_names_count_as_advertised_tools() {
+        let request = Message::assistant()
+            .with_tool_request(
+                "tool-1",
+                Ok(rmcp::model::CallToolRequestParams::new("shim__search")),
+            )
+            .with_metadata({
+                let mut metadata =
+                    goose_provider_types::conversation::message::MessageMetadata::default();
+                metadata.set_operation_note(
+                    "llm",
+                    "advertised_tools",
+                    serde_json::json!(["shim__search"]),
+                );
+                metadata
+            });
+        let reply = Conversation::new_unvalidated([request]);
+
+        assert!(unadvertised_tool_responses(&reply, &[]).is_none());
     }
 }

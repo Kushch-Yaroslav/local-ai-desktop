@@ -10,6 +10,9 @@ export interface ExternalBackendConfig {
   secret: string;
   certFingerprint?: string;
   workingDir?: string;
+  // Local AI Desktop: choose where client-side execution tools run for a remote ACP session.
+  clientToolHost?: 'ubuntu' | 'windows';
+  windowsHostRoot?: string;
 }
 
 export interface KeyboardShortcuts {
@@ -45,6 +48,9 @@ export interface Settings {
   enableWakelock: boolean;
   enableNotifications: boolean;
   spellcheckEnabled: boolean;
+  // Local AI Desktop: route provider API requests from its managed Goose backend through Tor.
+  torOnlyEnabled: boolean;
+  torSocks5hProxy: string;
   // Key is kept as `externalGoosed` for backward compat with persisted user settings.
   externalGoosed: ExternalBackendConfig;
   globalShortcut?: string | null;
@@ -86,6 +92,8 @@ export const defaultSettings: Settings = {
   enableWakelock: false,
   enableNotifications: true,
   spellcheckEnabled: true,
+  torOnlyEnabled: false,
+  torSocks5hProxy: 'socks5h://127.0.0.1:9050',
   keyboardShortcuts: defaultKeyboardShortcuts,
   externalGoosed: {
     enabled: false,

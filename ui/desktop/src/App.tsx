@@ -5,6 +5,7 @@ import { IpcRendererEvent } from 'electron';
 import { HashRouter, Routes, Route, useNavigate, useLocation, useSearchParams } from 'react-router';
 import { ErrorUI } from './components/ErrorBoundary';
 import { ExtensionInstallModal } from './components/ExtensionInstallModal';
+import ConnectDialog from './components/ConnectDialog';
 import RecipeParamsModalContainer from './components/RecipeParamsModalContainer';
 import RecipeConsentModalContainer from './components/RecipeConsentModalContainer';
 import {
@@ -351,12 +352,20 @@ export function AppInner() {
     []
   );
   const [fatalError, setFatalError] = useState<string | null>(null);
+  // Modified for Local AI Desktop: open the LAN Connect dialog from the native app menu.
+  const [connectDialogOpen, setConnectDialogOpen] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
   const setView = useNavigation();
   const liveVoice = useLiveVoice();
   const { activeSessionId: activeLiveVoiceSessionId, stop: stopLiveVoice } = liveVoice;
+
+  useEffect(() => {
+    if (window.appConfig?.get('GOOSE_REMOTE_ARCHIVE_ONLY') === true) {
+      navigate('/sessions', { replace: true });
+    }
+  }, [navigate]);
 
   useEffect(() => {
     const hasLiveVoiceEntryPoint = location.pathname === '/' || location.pathname === '/pair';
@@ -569,6 +578,12 @@ export function AppInner() {
   }, [navigate]);
 
   useEffect(() => {
+    const openConnectDialog = () => setConnectDialogOpen(true);
+    window.electron.on('open-connect-dialog', openConnectDialog);
+    return () => window.electron.off('open-connect-dialog', openConnectDialog);
+  }, []);
+
+  useEffect(() => {
     const handleNewChat = (_event: IpcRendererEvent, ..._args: unknown[]) => {
       if (location.pathname === '/') return;
 
@@ -654,6 +669,7 @@ export function AppInner() {
         pauseOnHover
       />
       <ExtensionInstallModal addExtension={addExtension} setView={setView} />
+      <ConnectDialog open={connectDialogOpen} onOpenChange={setConnectDialogOpen} />
       <RecipeConsentModalContainer />
       <RecipeParamsModalContainer />
       <div className="relative w-screen h-screen overflow-hidden bg-background-secondary flex flex-col">

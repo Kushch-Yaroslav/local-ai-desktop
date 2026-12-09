@@ -91,4 +91,3 @@ mod tests {
         assert!(loaded.conversation.unwrap().messages().is_empty());
     }
 }
-// Local AI Desktop: publish persisted subagent lifecycle and logical context metadata.

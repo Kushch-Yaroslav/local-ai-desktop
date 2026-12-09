@@ -1,5 +1,4 @@
 // Modified for Local AI Desktop: send-time browser image policy.
-// Modified for Local AI Desktop: register subagent lifecycle monitoring.
 mod active_run;
 pub(crate) mod browser_vision;
 pub mod container;

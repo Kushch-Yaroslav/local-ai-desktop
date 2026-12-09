@@ -1,4 +1,3 @@
-// Modified for Local AI Desktop: apply managed runtime context capabilities per session.
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex as StdMutex};

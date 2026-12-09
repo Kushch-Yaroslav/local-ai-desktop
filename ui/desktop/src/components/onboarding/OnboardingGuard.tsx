@@ -148,6 +148,10 @@ export default function OnboardingGuard({ children }: OnboardingGuardProps) {
     setHasProvider(true);
   };
 
+  if (window.appConfig?.get('GOOSE_REMOTE_ARCHIVE_ONLY') === true) {
+    return <>{children}</>;
+  }
+
   if (isCheckingProvider) {
     return null;
   }

@@ -1,3 +1,4 @@
+// Local AI Desktop: renderer state for the app-owned Live Browser runtime.
 /**
  * useLiveBrowser — renderer state for one chat's Live Browser panel.
  *
@@ -47,12 +48,12 @@ function getRuntimeInfo(): Promise<LiveBrowserRuntimeInfo> {
     }));
 }
 
-function startRuntime(): Promise<{ ok: boolean; error?: string; endpoint?: LiveBrowserEndpoint }> {
+function startRuntime(userInitiated=false): Promise<{ ok: boolean; error?: string; endpoint?: LiveBrowserEndpoint }> {
   if (!window.electron) {
     return Promise.resolve({ ok: false, error: 'not-in-electron' });
   }
   return window.electron
-    .liveBrowserStart()
+    .liveBrowserStart({userInitiated})
     .then((result) => {
       if (result.ok && result.endpoint) {
         return { ok: true, endpoint: { url: result.endpoint.url, token: result.endpoint.token } };
@@ -249,7 +250,7 @@ export function useLiveBrowser(conversationId: string | null): UseLiveBrowser {
   const retryRuntime = useCallback(() => {
     setRuntime((prev) => ({ ...prev, error: null }));
     setConnecting(true);
-    void startRuntime()
+    void startRuntime(true)
       .then((result) => {
         if (result.ok && result.endpoint) {
           setRuntime({ running: true, endpoint: result.endpoint, error: null, node: null });

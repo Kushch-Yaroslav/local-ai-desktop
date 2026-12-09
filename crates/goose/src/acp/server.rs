@@ -1,5 +1,4 @@
 // Modified for Local AI Desktop: durable visual attachments and model-only browser context.
-// Modified for Local AI Desktop: publish subagent monitoring metadata over ACP.
 use crate::acp::custom_notifications::*;
 use crate::acp::custom_requests::*;
 pub(super) use crate::acp::response_builder::{
@@ -579,6 +578,8 @@ fn initial_session_extensions(
         for extension in extensions::goose_extensions_to_configs(goose_extensions)? {
             push_or_replace_extension(&mut selected, extension);
         }
+        // Modified for Local AI Desktop: explicitly selected sessions can still attach client-hosted tools.
+        add_mcp_servers(&mut selected, mcp_servers)?;
         return Ok(selected);
     }
 
@@ -2990,7 +2991,7 @@ extensions:
     }
 
     #[test]
-    fn client_selection_ignores_configured_extensions_and_request_mcp_servers() {
+    fn client_selection_ignores_configured_extensions_and_keeps_request_mcp_servers() {
         let (config, _c, _s) = config_with_yaml(
             r#"
 extensions:
@@ -3020,7 +3021,7 @@ extensions:
         .unwrap();
 
         let names: Vec<String> = extensions.iter().map(ExtensionConfig::name).collect();
-        assert_eq!(names, vec!["memory".to_string()]);
+        assert_eq!(names, vec!["memory".to_string(), "zed-mcp".to_string()]);
     }
 
     #[test]

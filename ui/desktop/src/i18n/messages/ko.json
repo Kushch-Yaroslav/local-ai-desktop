@@ -5595,16 +5595,16 @@
     "defaultMessage": "On"
   },
   "gguf.effectiveContext": {
-    "defaultMessage": "유효 요청 컨텍스트: {context} 토큰"
+    "defaultMessage": "Effective request context: {context} tokens"
   },
   "gguf.inferenceQueue": {
-    "defaultMessage": "추론 대기열: 활성 {active}, 대기 {waiting}, 용량 {capacity}"
+    "defaultMessage": "Inference queue: {active} active, {waiting} waiting, capacity {capacity}"
   },
   "gguf.lastRuntimeFailure": {
-    "defaultMessage": "최근 런타임 오류: {kind} {status}"
+    "defaultMessage": "Last runtime failure: {kind} {status}"
   },
   "gguf.slotStatus": {
-    "defaultMessage": "서버 슬롯: {slots}; 통합 KV: {unified}"
+    "defaultMessage": "Server slots: {slots}; unified KV: {unified}"
   },
   "navigationPanel.cancel": {
     "defaultMessage": "Cancel"
@@ -5698,5 +5698,8 @@
   },
   "subagentMonitor.waiting": {
     "defaultMessage": "Waiting"
+  },
+  "sessionSettings.minimal": {
+    "defaultMessage": "최소"
   }
 }

@@ -13,12 +13,15 @@ import type {
 } from './ggufTypes';
 import type { ContextDiscoveryOption } from './contextDiscovery/contextEstimator';
 import type { ManagedDiscoveryResult } from './managedGguf';
-import Electron, { contextBridge, ipcRenderer, webUtils } from 'electron';
+import Electron, { clipboard, contextBridge, ipcRenderer, webUtils } from 'electron';
 import { Recipe } from './recipe';
 import type { GooseApp } from './types/apps';
+import type { Message } from './types/message';
+import type { Session } from './types/session';
 import type { Settings, SettingKey } from './utils/settings';
 import { defaultSettings } from './utils/settings';
 import type { OpenExternalUrlResult } from './utils/urlSecurity';
+import type { WindowsHostMcpServer } from './windowsHostTools';
 
 // Mapping from settings keys to their old localStorage keys for lazy migration
 const localStorageKeyMap: Partial<Record<SettingKey, string>> = {
@@ -57,6 +60,21 @@ function parseLocalStorageValue<K extends SettingKey>(
 interface NotificationData {
   title: string;
   body: string;
+}
+
+interface LanShareStatus {
+  running: boolean;
+  urls: string[];
+  serverSecret: string | null;
+  certFingerprint: string | null;
+  workingDir: string | null;
+}
+
+interface RemoteSessionArchive {
+  sessionId: string;
+  session: Session;
+  messages: Message[];
+  savedAt: string;
 }
 
 interface MessageBoxOptions {
@@ -215,6 +233,7 @@ type ElectronAPI = {
   listFiles: (dirPath: string, extension?: string) => Promise<string[]>;
   getAllowedExtensions: () => Promise<string[] | null>;
   getPathForFile: (file: File) => string;
+  readClipboardText: () => string;
   setMenuBarIcon: (show: boolean) => Promise<boolean>;
   getMenuBarIconState: () => Promise<boolean>;
   setDockIcon: (show: boolean) => Promise<boolean>;
@@ -223,6 +242,29 @@ type ElectronAPI = {
   setSetting: <K extends SettingKey>(key: K, value: Settings[K]) => Promise<void>;
   getSecretKey: () => Promise<string | null>;
   getAcpUrl: () => Promise<string | null>;
+  lanShareStatus: () => Promise<LanShareStatus>;
+  lanShareStart: (workingDir: string) => Promise<LanShareStatus>;
+  lanShareStop: () => Promise<void>;
+  lanConnect: (input: {
+    url: string;
+    serverSecret: string;
+    certFingerprint: string;
+    workingDir?: string;
+    clientToolHost: 'ubuntu' | 'windows';
+    windowsHostRoot?: string;
+  }) => Promise<{ connected: boolean; error?: string }>;
+  windowsHostToolsConfig: () => Promise<WindowsHostMcpServer | null>;
+  remoteSessionArchiveSave: (record: RemoteSessionArchive) => Promise<void>;
+  remoteSessionArchiveGet: (sessionId: string) => Promise<RemoteSessionArchive | null>;
+  remoteSessionArchiveList: () => Promise<RemoteSessionArchive[]>;
+  remoteSessionArchiveDelete: (sessionId: string) => Promise<void>;
+  remoteSessionArchiveSaveSync: (record: RemoteSessionArchive) => string | null;
+  gooseSecureProfileSwitch: (profileId: string) => Promise<{
+    profile: string;
+    status: 'ready';
+    changed: boolean;
+    gpu_layers?: string;
+  }>;
   setWakelock: (enable: boolean) => Promise<boolean>;
   getWakelockState: () => Promise<boolean>;
   setSpellcheck: (enable: boolean) => Promise<boolean>;
@@ -274,7 +316,7 @@ type ElectronAPI = {
   switchGitBranch: (dir: string, branch: string) => Promise<{ success: boolean; error?: string }>;
   // Live Browser (Goose-based port). The main process spawns the runtime and
   // hands the loopback endpoint + bearer token to the renderer.
-  liveBrowserStart: () => Promise<{
+  liveBrowserStart: (options?: { userInitiated?: boolean }) => Promise<{
     ok: boolean;
     endpoint?: {
       url: string;
@@ -449,6 +491,7 @@ const electronAPI: ElectronAPI = {
   listFiles: (dirPath: string, extension?: string) =>
     ipcRenderer.invoke('list-files', dirPath, extension),
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
+  readClipboardText: () => clipboard.readText(),
   getAllowedExtensions: () => ipcRenderer.invoke('get-allowed-extensions'),
   setMenuBarIcon: (show: boolean) => ipcRenderer.invoke('set-menu-bar-icon', show),
   getMenuBarIconState: () => ipcRenderer.invoke('get-menu-bar-icon-state'),
@@ -483,6 +526,21 @@ const electronAPI: ElectronAPI = {
   },
   getSecretKey: () => ipcRenderer.invoke('get-secret-key'),
   getAcpUrl: () => ipcRenderer.invoke('get-acp-url'),
+  lanShareStatus: () => ipcRenderer.invoke('lan-share-status'),
+  lanShareStart: (workingDir: string) => ipcRenderer.invoke('lan-share-start', workingDir),
+  lanShareStop: () => ipcRenderer.invoke('lan-share-stop'),
+  lanConnect: (input) => ipcRenderer.invoke('lan-connect', input),
+  windowsHostToolsConfig: () => ipcRenderer.invoke('windows-host-tools-config'),
+  remoteSessionArchiveSave: (record) => ipcRenderer.invoke('remote-session-archive-save', record),
+  remoteSessionArchiveGet: (sessionId: string) =>
+    ipcRenderer.invoke('remote-session-archive-get', sessionId),
+  remoteSessionArchiveList: () => ipcRenderer.invoke('remote-session-archive-list'),
+  remoteSessionArchiveDelete: (sessionId: string) =>
+    ipcRenderer.invoke('remote-session-archive-delete', sessionId),
+  remoteSessionArchiveSaveSync: (record) =>
+    ipcRenderer.sendSync('remote-session-archive-save-sync', record),
+  gooseSecureProfileSwitch: (profileId: string) =>
+    ipcRenderer.invoke('goose-secure-profile-switch', profileId),
   setWakelock: (enable: boolean) => ipcRenderer.invoke('set-wakelock', enable),
   getWakelockState: () => ipcRenderer.invoke('get-wakelock-state'),
   setSpellcheck: (enable: boolean) => ipcRenderer.invoke('set-spellcheck', enable),
@@ -578,7 +636,7 @@ const electronAPI: ElectronAPI = {
   },
   liveBrowserSourceRevisionResult: (requestId, result) =>
     ipcRenderer.send('live-browser:source-revision-result', requestId, result),
-  liveBrowserStart: () => ipcRenderer.invoke('live-browser:start'),
+  liveBrowserStart: (options) => ipcRenderer.invoke('live-browser:start', options),
   liveBrowserStatus: () => ipcRenderer.invoke('live-browser:status'),
   liveBrowserStop: () => ipcRenderer.invoke('live-browser:stop'),
   liveBrowserTestWindow: (width, height) =>

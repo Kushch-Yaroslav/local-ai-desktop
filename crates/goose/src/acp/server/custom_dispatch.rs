@@ -11,6 +11,12 @@ impl AcpConnection {
         params: serde_json::Value,
     ) -> Result<serde_json::Value, agent_client_protocol::Error> {
         let result = async {
+            if method == "_local_ai/session_mcp_servers" {
+                return forward_session_mcp_servers_request().await;
+            }
+            if method == "_local_ai/managed_gguf" {
+                return forward_managed_gguf_request(params).await;
+            }
             if method == "_local_ai/live_browser/source_revision" {
                 return super::live_browser::source_revision(
                     &self.services.session_manager,
@@ -926,4 +932,149 @@ impl AcpConnection {
         self.on_local_inference_builtin_chat_templates_list(req)
             .await
     }
+}
+
+// Modified for Local AI Desktop: disclose only the Ubuntu-hosted web-search MCP endpoint to the connected client.
+async fn forward_session_mcp_servers_request(
+) -> Result<serde_json::Value, agent_client_protocol::Error> {
+    const MAX_RESPONSE_BYTES: usize = 64 * 1024;
+
+    let unavailable = || {
+        agent_client_protocol::Error::internal_error()
+            .data("Ubuntu-hosted session tools are unavailable")
+    };
+    let bridge_url = std::env::var("LOCAL_AI_GGUF_BRIDGE_URL").map_err(|_| unavailable())?;
+    let bridge_secret = std::env::var("LOCAL_AI_GGUF_BRIDGE_SECRET").map_err(|_| unavailable())?;
+    let mut endpoint = reqwest::Url::parse(&bridge_url).map_err(|_| unavailable())?;
+    if endpoint.scheme() != "http"
+        || endpoint.host_str() != Some("127.0.0.1")
+        || endpoint.path() != "/context"
+        || endpoint.query().is_some()
+        || endpoint.fragment().is_some()
+    {
+        return Err(unavailable());
+    }
+    endpoint.set_path("/session-tools");
+
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|error| agent_client_protocol::Error::internal_error().data(error.to_string()))?;
+    let response = client
+        .post(endpoint)
+        .bearer_auth(bridge_secret)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body("{}")
+        .send()
+        .await
+        .map_err(|error| {
+            agent_client_protocol::Error::internal_error()
+                .data(format!("Ubuntu session tools bridge failed: {error}"))
+        })?;
+    let status = response.status();
+    let body = response
+        .bytes()
+        .await
+        .map_err(|error| agent_client_protocol::Error::internal_error().data(error.to_string()))?;
+    if body.len() > MAX_RESPONSE_BYTES {
+        return Err(agent_client_protocol::Error::internal_error()
+            .data("Ubuntu session tools response exceeds the supported size"));
+    }
+    let envelope: serde_json::Value = serde_json::from_slice(&body).map_err(|error| {
+        agent_client_protocol::Error::internal_error()
+            .data(format!("Invalid Ubuntu session tools response: {error}"))
+    })?;
+    if !status.is_success() {
+        let message = envelope
+            .get("error")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("Ubuntu session tools bridge returned an error");
+        return Err(agent_client_protocol::Error::internal_error().data(message.to_string()));
+    }
+    envelope
+        .get("servers")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| {
+            agent_client_protocol::Error::internal_error()
+                .data("Ubuntu session tools bridge returned an invalid response")
+        })?;
+    Ok(envelope)
+}
+
+// Modified for Local AI Desktop: let an authenticated ACP client control only
+// the host's managed GGUF context discovery through a loopback-only bridge.
+async fn forward_managed_gguf_request(
+    params: serde_json::Value,
+) -> Result<serde_json::Value, agent_client_protocol::Error> {
+    const MAX_REQUEST_BYTES: usize = 128 * 1024;
+    const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+
+    let invalid_configuration = || {
+        agent_client_protocol::Error::internal_error()
+            .data("Host managed GGUF controls are unavailable")
+    };
+    let bridge_url =
+        std::env::var("LOCAL_AI_GGUF_BRIDGE_URL").map_err(|_| invalid_configuration())?;
+    let bridge_secret =
+        std::env::var("LOCAL_AI_GGUF_BRIDGE_SECRET").map_err(|_| invalid_configuration())?;
+    let parsed_url = reqwest::Url::parse(&bridge_url).map_err(|_| invalid_configuration())?;
+    if parsed_url.scheme() != "http"
+        || parsed_url.host_str() != Some("127.0.0.1")
+        || parsed_url.path() != "/context"
+        || parsed_url.query().is_some()
+        || parsed_url.fragment().is_some()
+    {
+        return Err(invalid_configuration());
+    }
+
+    let request_body = serde_json::to_vec(&params)
+        .map_err(|error| agent_client_protocol::Error::invalid_params().data(error.to_string()))?;
+    if request_body.len() > MAX_REQUEST_BYTES {
+        return Err(agent_client_protocol::Error::invalid_params()
+            .data("Managed GGUF request exceeds the supported size"));
+    }
+
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(30 * 60))
+        .build()
+        .map_err(|error| agent_client_protocol::Error::internal_error().data(error.to_string()))?;
+    let response = client
+        .post(parsed_url)
+        .bearer_auth(bridge_secret)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(request_body)
+        .send()
+        .await
+        .map_err(|error| {
+            agent_client_protocol::Error::internal_error()
+                .data(format!("Host managed GGUF bridge failed: {error}"))
+        })?;
+    let status = response.status();
+    let body = response
+        .bytes()
+        .await
+        .map_err(|error| agent_client_protocol::Error::internal_error().data(error.to_string()))?;
+    if body.len() > MAX_RESPONSE_BYTES {
+        return Err(agent_client_protocol::Error::internal_error()
+            .data("Host managed GGUF response exceeds the supported size"));
+    }
+    let envelope: serde_json::Value = serde_json::from_slice(&body).map_err(|error| {
+        agent_client_protocol::Error::internal_error()
+            .data(format!("Invalid host managed GGUF response: {error}"))
+    })?;
+    if !status.is_success() {
+        let message = envelope
+            .get("error")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("Host managed GGUF request failed");
+        return Err(agent_client_protocol::Error::invalid_params().data(message.to_string()));
+    }
+    envelope.get("result").cloned().ok_or_else(|| {
+        agent_client_protocol::Error::internal_error()
+            .data("Host managed GGUF response has no result")
+    })
 }

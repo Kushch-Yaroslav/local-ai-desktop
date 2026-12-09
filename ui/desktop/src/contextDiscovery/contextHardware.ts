@@ -1,3 +1,4 @@
+import { freemem, totalmem } from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
@@ -51,10 +52,10 @@ export async function getGpuIdentity(): Promise<{ name: string; vramTotalBytes: 
 }
 
 export async function getHardwareStats(): Promise<HardwareStats> {
-  const memory = await readFile('/proc/meminfo', 'utf8');
+  const memory = process.platform === 'win32' ? '' : await readFile('/proc/meminfo', 'utf8');
   const fields = Object.fromEntries([...memory.matchAll(/^(MemTotal|MemAvailable):\s+(\d+) kB$/gm)].map(([, key, value]) => [key, Number(value) * 1024]));
-  const ramTotalBytes = fields.MemTotal ?? 0;
-  const ramUsedBytes = ramTotalBytes - (fields.MemAvailable ?? 0);
+  const ramTotalBytes = fields.MemTotal ?? totalmem();
+  const ramUsedBytes = ramTotalBytes - (fields.MemAvailable ?? freemem());
   try {
     const { stdout } = await execFileAsync('nvidia-smi', ['--query-gpu=memory.used,memory.total,memory.free,utilization.gpu', '--format=csv,noheader,nounits'], { timeout: 1_000 });
     const gpu = parseNvidiaMemorySnapshot(stdout);

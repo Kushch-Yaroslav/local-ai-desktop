@@ -1,4 +1,3 @@
-// Modified for Local AI Desktop: scope managed context capabilities to child requests.
 use futures::stream::BoxStream;
 use futures::StreamExt;
 use reqwest::header::{HeaderName, HeaderValue};
@@ -12,7 +11,7 @@ tokio::task_local! {
     pub static SESSION_ID: Option<String>;
 }
 
-// Managed GGUF uses this transient role only for runtime admission and context discovery.
+// Managed GGUF tags inference requests for usage attribution and context discovery.
 tokio::task_local! { static MANAGED_SUBAGENT: bool; }
 
 pub async fn with_managed_subagent<F: std::future::Future>(child: bool, future: F) -> F::Output {

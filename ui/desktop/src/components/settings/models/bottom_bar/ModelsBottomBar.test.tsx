@@ -5,12 +5,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ModelsBottomBar from './ModelsBottomBar';
 import { IntlTestWrapper } from '../../../../i18n/test-utils';
+import { GOOSE_SECURE_UNLOAD_PROFILE_ID } from '../../../../secureModelProfiles';
 const m = vi.hoisted(() => ({ change: vi.fn(), state: { phase: 'idle', profileId: undefined } as { phase: string; profileId?: string; args?: string[] }, activity: vi.fn(), select: vi.fn(), navigate: vi.fn() }));
 vi.mock('../../../ModelAndProviderContext', () => ({ useModelAndProvider: () => ({ currentModel: 'local-gguf', currentProvider: 'managed-a', changeModel: m.change }) }));
 vi.mock('../../../../hooks/useManagedGgufState', () => ({ useManagedGgufState: () => m.state }));
 vi.mock('../../../../acp/chatSessionStore', () => ({ acpChatSessionStore: { getActivitySnapshots: m.activity } }));
 vi.mock('../../../../acp/providers', () => ({ acpListProviderDetails: async () => [{ name: 'cloud', is_configured: true }] }));
-vi.mock('../modelInterface', () => ({ fetchModelsForProviders: async () => [{ models: [{ provider: 'cloud', name: 'Remote' }, { provider: 'local', name: 'Native Model' }, { provider: 'managed-a', name: 'local-gguf' }] }], fetchModelReasoning: async () => false }));
+vi.mock('../modelInterface', () => ({ fetchModelsForProviders: async () => [{ models: [{ provider: 'cloud', name: 'Remote' }, { provider: 'local', name: 'Native Model' }, { provider: 'managed-a', name: 'local-gguf' }, { provider: 'local-llama-secure', name: 'goose-secure-unload-model' }] }], fetchModelReasoning: async () => false }));
 vi.mock('../../../../utils/analytics', () => ({ trackModelChanged: vi.fn() }));
 vi.mock('../../localInference/ModelSettingsPanel', () => ({ ModelSettingsPanel: () => null }));
 const profiles = ['a','b'].map((id) => ({ profile: { id, name: `Model ${id}`, providerId: `managed-${id}`, backend: 'external', context: 8192, gpuLayers: 8 }, available: true }));
@@ -59,6 +60,12 @@ describe('unified model selector', () => {
  it('selects a managed profile lazily without loading it', async () => {
   show();const user=await open();await user.click(within(screen.getByRole('group',{name:'Model b'})).getByText('Model b'));
   await waitFor(()=>expect(m.select).toHaveBeenCalledWith({model:'local-gguf',provider:'managed-b'}));expect(window.electron.ggufStart).not.toHaveBeenCalled();
+ });
+ it('runs the Goose Secure unload action without saving it as the chat model', async () => {
+  show();const user=await open();
+  await user.click(screen.getByText('Выгрузить модель · освободить VRAM'));
+  await waitFor(()=>expect(m.change).toHaveBeenCalledWith(null, expect.objectContaining({name:GOOSE_SECURE_UNLOAD_PROFILE_ID,provider:'local-llama-secure'})));
+  expect(m.select).not.toHaveBeenCalled();expect(screen.queryByRole('menu')).not.toBeInTheDocument();
  });
  it('retains settings for missing files and keeps load errors visible inside the menu', async () => {
   window.electron.ggufList=vi.fn().mockResolvedValue([{...profiles[0],available:false},profiles[1]]);

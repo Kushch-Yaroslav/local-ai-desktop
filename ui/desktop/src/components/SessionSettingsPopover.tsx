@@ -21,6 +21,19 @@ import type { ContextDiscoveryOption } from '../contextDiscovery/contextEstimato
 import { acpListProviderModels } from '../acp/providers';
 import { hasBusyManagedSession } from '../contextDiscovery/sessionActivity';
 import { resolveReasoningControls } from './reasoningControls';
+import { isExternalBackendWindow } from '../remoteSessionArchive';
+import {
+  applyManagedGgufContext,
+  acquireManagedGgufDiscovery,
+  cancelManagedGgufDiscovery,
+  getManagedGgufCapabilities,
+  getManagedGgufCatalog,
+  getManagedGgufState,
+  listManagedGgufProfiles,
+  refreshManagedGgufProgress,
+  releaseManagedGgufDiscovery,
+  runManagedGgufDiscovery,
+} from '../acp/remoteManagedGguf';
 
 const messages = defineMessages({
   thinkingToggle: { id: 'sessionSettings.thinkingToggle', defaultMessage: 'Thinking' },
@@ -47,6 +60,7 @@ const messages = defineMessages({
   chatOnly: { id: 'sessionSettings.chatOnly', defaultMessage: 'Chat only' },
   off: { id: 'sessionSettings.off', defaultMessage: 'Off' },
   low: { id: 'sessionSettings.low', defaultMessage: 'Low' },
+  minimal: { id: 'sessionSettings.minimal', defaultMessage: 'Minimal' },
   medium: { id: 'sessionSettings.medium', defaultMessage: 'Medium' },
   high: { id: 'sessionSettings.high', defaultMessage: 'High' },
   max: { id: 'sessionSettings.max', defaultMessage: 'Max' },
@@ -176,9 +190,11 @@ const modeLabels: Record<GooseMode, keyof typeof messages> = {
 const effortLabels: Record<ThinkingEffort, keyof typeof messages> = {
   off: 'off',
   low: 'low',
+  minimal: 'minimal',
   medium: 'medium',
   high: 'high',
   max: 'max',
+  xhigh: 'xhigh',
 };
 
 function localizedDiscoveryReason(
@@ -272,6 +288,7 @@ export default function SessionSettingsPopover({
   const localProfile = profiles.find(
     (entry) => entry.profile.providerId === providerId && entry.profile.backend !== 'native'
   )?.profile;
+  const strata = localProfile?.engine === 'strata';
   const activeManaged =
     !!localProfile && runtime.phase === 'ready' && runtime.profileId === localProfile.id;
   const activeArgs = activeManaged ? (runtime.args ?? []) : [];
@@ -309,8 +326,7 @@ export default function SessionSettingsPopover({
     let alive = true;
     setManagedCapabilities(previous => previous?.key === managedCapabilityKey ? previous : null);
     if (open && localProfile?.id)
-      void window.electron
-        .ggufCapabilities(localProfile.id)
+      void getManagedGgufCapabilities(localProfile.id)
         .then((c) => {
           if (alive) setManagedCapabilities({ key: managedCapabilityKey, thinking: c.thinking, nativeEfforts: c.nativeEfforts === true, reasoning: c.reasoning });
         })
@@ -382,6 +398,8 @@ export default function SessionSettingsPopover({
   const efforts = reasoningControls.effortOptions;
   const managedThinking = localProfile !== undefined && managedCapabilities?.thinking === true;
   const managedNativeEffort = managedCapabilities?.nativeEfforts === true;
+  const managedNativeQwenEffort = managedCapabilities?.reasoning?.nativeQwenEfforts === true ||
+    (!managedCapabilities?.reasoning && managedNativeEffort);
   const configuredEffort = sessionId
     ? (currentConfiguration?.effort ?? session?.model_config?.request_params?.thinking_effort)
     : draft?.effort;
@@ -416,22 +434,52 @@ export default function SessionSettingsPopover({
     let alive = true;
     const refresh = async () => {
       const [list, state] = await Promise.all([
-        window.electron.ggufList(),
-        window.electron.ggufState(),
+        listManagedGgufProfiles(),
+        getManagedGgufState(),
       ]);
       if (!alive) return;
       setProfiles(list);
       setRuntime(state);
     };
-    void refresh();
-    const offState = window.electron.ggufOnState((state) => setRuntime(state));
-    const offProgress = window.electron.ggufOnDiscoveryProgress((state) => setProgress(state));
+    void refresh().catch((error) => {
+      if (!alive) return;
+      setProfiles([]);
+      setRuntime({ phase: 'idle' });
+      if (isExternalBackendWindow()) {
+        console.warn('Remote GGUF context controls are unavailable:', error);
+      }
+    });
+    const offState = isExternalBackendWindow()
+      ? () => {}
+      : window.electron.ggufOnState((state) => setRuntime(state));
+    const offProgress = isExternalBackendWindow()
+      ? () => {}
+      : window.electron.ggufOnDiscoveryProgress((state) => setProgress(state));
+    const remoteRefresh =
+      isExternalBackendWindow() && open
+        ? window.setInterval(() => {
+            void refreshManagedGgufProgress(lease ?? undefined)
+              .then((state) => {
+                if (alive && state) setProgress(state);
+              })
+              .catch(() => {});
+            void getManagedGgufState()
+              .then((state) => {
+                if (alive)
+                  setRuntime((current) =>
+                    JSON.stringify(current) === JSON.stringify(state) ? current : state
+                  );
+              })
+              .catch(() => {});
+          }, 750)
+        : undefined;
     return () => {
       alive = false;
       offState();
       offProgress();
+      if (remoteRefresh) window.clearInterval(remoteRefresh);
     };
-  }, []);
+  }, [open, lease]);
 
   const catalogProfile = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -446,8 +494,7 @@ export default function SessionSettingsPopover({
     setCatalog(null);
     if (changedProfile) setSelectedContext(null);
     let alive = true;
-    void window.electron
-      .ggufDiscoveryCatalog(localProfile.id)
+    void getManagedGgufCatalog(localProfile.id)
       .then((value) => {
         if (alive) {
           setCatalog(value);
@@ -475,7 +522,7 @@ export default function SessionSettingsPopover({
 
   useEffect(
     () => () => {
-      if (lease) void window.electron.ggufDiscoveryCancel(lease);
+      if (lease) void cancelManagedGgufDiscovery(lease);
     },
     [lease]
   );
@@ -568,16 +615,16 @@ export default function SessionSettingsPopover({
     }
     let token: string | null = null;
     try {
-      token = await window.electron.ggufDiscoveryAcquire();
+      token = await acquireManagedGgufDiscovery();
       setLease(token);
       // Recheck after the main process atomically leased the shared runtime.
       if (runtimeSessionsBusy()) {
         setBusyElsewhere(true);
-        await window.electron.ggufDiscoveryRelease(token);
+        await releaseManagedGgufDiscovery(token);
         setLease(null);
         return;
       }
-      const result = await window.electron.ggufDiscoveryRun(localProfile.id, token);
+      const result = await runManagedGgufDiscovery(localProfile.id, token);
       setCatalog((current) =>
         current
           ? { ...current, options: result.result.options, previous: current.previous }
@@ -609,19 +656,18 @@ export default function SessionSettingsPopover({
           }) : safeDiscoveryError(error)}`
       );
     } finally {
-      if (token) await window.electron.ggufDiscoveryRelease(token).catch(() => {});
+      if (token) await releaseManagedGgufDiscovery(token).catch(() => {});
       setLease(null);
       if (localProfile?.id)
-        void window.electron
-          .ggufDiscoveryCatalog(localProfile.id)
+        void getManagedGgufCatalog(localProfile.id)
           .then(setCatalog)
           .catch(() => {});
-      void window.electron.ggufState().then(setRuntime);
+      void getManagedGgufState().then(setRuntime);
     }
   };
 
-  const applyContext = async () => {
-    if (!localProfile?.id || !selectedContext) return;
+  const applyContext = async (findStrataMaximum = false) => {
+    if (!localProfile?.id || (!selectedContext && !findStrataMaximum)) return;
     if (runtimeSessionsBusy()) {
       setBusyElsewhere(true);
       return;
@@ -631,15 +677,32 @@ export default function SessionSettingsPopover({
     setOperationError(null);
     let token: string | null = null;
     try {
-      token = await window.electron.ggufDiscoveryAcquire();
-      setLease(token);
-      if (runtimeSessionsBusy()) {
-        setBusyElsewhere(true);
-        return;
+      const presets = [1048576, 524288, 262144, 131072, 65536, 32768, 16384];
+      const candidates = findStrataMaximum
+        ? presets.filter((tokens) => selectedKv !== effectiveKv || tokens > (effectiveContext ?? 0))
+        : [selectedContext!];
+      for (const [index, context] of candidates.entries()) {
+        token = await acquireManagedGgufDiscovery();
+        setLease(token);
+        if (runtimeSessionsBusy()) {
+          setBusyElsewhere(true);
+          return;
+        }
+        try {
+          await applyManagedGgufContext(localProfile.id, context, selectedKv, token);
+          setSelectedContext(context);
+          break;
+        } catch (error) {
+          const state = await getManagedGgufState();
+          // Only continue probing if the runtime restored the previous model.
+          if (index === candidates.length - 1 || state.phase !== 'ready' || String(error).includes('runtimeBusy'))
+            throw error;
+        } finally {
+          await releaseManagedGgufDiscovery(token).catch(() => {});
+          token = null;
+        }
       }
-      await window.electron.ggufApplyContext(localProfile.id, selectedContext, selectedKv, token);
-      const state = await window.electron.ggufState();
-      setRuntime(state);
+      setRuntime(await getManagedGgufState());
     } catch (error) {
       const message = String(error);
       setOperationError(
@@ -650,12 +713,11 @@ export default function SessionSettingsPopover({
             : intl.formatMessage(messages.unavailable)
       );
     } finally {
-      if (token) await window.electron.ggufDiscoveryRelease(token).catch(() => {});
+      if (token) await releaseManagedGgufDiscovery(token).catch(() => {});
       setLease(null);
       setContextPending(false);
       if (localProfile?.id)
-        void window.electron
-          .ggufDiscoveryCatalog(localProfile.id)
+        void getManagedGgufCatalog(localProfile.id)
           .then(setCatalog)
           .catch(() => {});
     }
@@ -781,9 +843,11 @@ export default function SessionSettingsPopover({
                     {efforts.map((effort) => (
                         <option key={effort} value={effort}>
                           {intl.formatMessage(
-                            managedThinking && effort === 'high' && managedNativeEffort
+                            managedNativeQwenEffort && effort === 'high' && managedNativeEffort
                               ? messages.xhigh
-                              : messages[effortLabels[effort]]
+                              : strata && effort === 'medium'
+                                ? messages[effortLabels.high]
+                                : messages[effortLabels[effort]]
                           )}
                         </option>
                       ))}
@@ -821,7 +885,9 @@ export default function SessionSettingsPopover({
                     role="group"
                     aria-label={intl.formatMessage(messages.context)}
                   >
-                    {contextChoices(catalog.hardLimit, catalog.options, catalog.previous, selectedKv).map(
+                    {(strata
+                      ? [16384, 32768, 65536, 131072, 262144, 524288, 1048576].map((tokens) => ({ tokens, kv: undefined, status: undefined }))
+                      : contextChoices(catalog.hardLimit, catalog.options, catalog.previous, selectedKv)).map(
                       (choice) => {
                         const selected =
                           selectedContext === choice.tokens &&
@@ -926,7 +992,20 @@ export default function SessionSettingsPopover({
                       )}
                     </p>
                   )}
-                  <div className="mt-2 flex gap-1.5">
+                  {strata && (
+                    <button
+                      type="button"
+                      disabled={!activeManaged || contextPending ||
+                        (effectiveContext === catalog.hardLimit && selectedKv === effectiveKv)}
+                      onClick={() => void applyContext(true)}
+                      className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg border border-border-primary px-2 py-1.5 text-xs hover:bg-background-secondary disabled:opacity-50"
+                    >
+                      {contextPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> :
+                        <Search className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {intl.formatMessage(messages.discover)}
+                    </button>
+                  )}
+                  {!strata && <div className="mt-2 flex gap-1.5">
                     <button
                       type="button"
                       disabled={progress.busy}
@@ -946,13 +1025,13 @@ export default function SessionSettingsPopover({
                     {progress.busy && lease && (
                       <button
                         type="button"
-                        onClick={() => void window.electron.ggufDiscoveryCancel(lease)}
+                        onClick={() => void cancelManagedGgufDiscovery(lease)}
                         className="rounded-lg border border-border-primary px-2 py-1.5 text-xs hover:bg-background-secondary"
                       >
                         {intl.formatMessage(messages.cancelDiscovery)}
                       </button>
                     )}
-                  </div>
+                  </div>}
                   {progress.busy && (
                     <div className="mt-2" aria-live="polite">
                       <p className="flex items-center gap-1.5 text-[11px] text-text-secondary">

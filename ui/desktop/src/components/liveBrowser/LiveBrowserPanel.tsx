@@ -1106,7 +1106,6 @@ export function LiveBrowserPanel({
                       <button
                         key={finding.regionId}
                         data-testid="live-browser-finding"
-                        aria-pressed={selected === finding.areaId}
                         onClick={() =>
                           void action(async () => {
                             if (findingArea) setSelected(findingArea.id);
@@ -1121,7 +1120,7 @@ export function LiveBrowserPanel({
                         <span>{index + 1}</span>
                         <span>
                           <b>{findingSummary(finding.findings)}</b>
-                          <small title={findingFacts(finding.findings)}>
+                          <small>
                             {findingArea ? `${displayAreaName(findingArea)} · ` : ''}
                             {findingFacts(finding.findings)}
                           </small>
@@ -1231,10 +1230,10 @@ export function LiveBrowserPanel({
                     </div>
                   )}
                   {areaFindings.length > 0 && (
-                    <details className="lb2-findings" data-testid="live-browser-findings">
-                      <summary>
+                    <div className="lb2-findings" data-testid="live-browser-findings">
+                      <strong>
                         {t('Potential findings', 'Возможные проблемы')} · {areaFindings.length}
-                      </summary>
+                      </strong>
                       {areaFindings.map((finding, index) => (
                         <button
                           key={`${finding.regionId}-${index}`}
@@ -1259,7 +1258,7 @@ export function LiveBrowserPanel({
                           <LocateFixed size={13} />
                         </button>
                       ))}
-                    </details>
+                    </div>
                   )}
                   <label className="lb2-description-field" htmlFor={`lb2-description-${area.id}`}>
                     <span>

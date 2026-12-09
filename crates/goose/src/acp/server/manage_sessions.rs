@@ -1,5 +1,4 @@
 // Modified for Local AI Desktop: retain explicit directory-selection provenance for visual tasks.
-// Modified for Local AI Desktop: delete chat sessions without touching project directories.
 use super::*;
 
 fn session_tree_ids(root_id: &str, subagents: &[Session]) -> Vec<String> {

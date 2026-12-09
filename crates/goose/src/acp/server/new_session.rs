@@ -2,6 +2,7 @@ use crate::acp::custom_requests::GooseExtension;
 use crate::acp::server::{meta_string, validate_absolute_cwd, ResultExt};
 use crate::agents::ExtensionLoadResult;
 use crate::config::{Config, GooseMode};
+use crate::conversation::message::{Message, MessageMetadata};
 use crate::model_config::resolve_provider_and_model_config;
 use crate::providers::get_from_registry;
 use crate::recipe::Recipe;
@@ -15,6 +16,13 @@ use goose_providers::thinking::ThinkingEffortSupport;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use tracing::warn;
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RestoredHistoryMessage {
+    role: String,
+    text: String,
+}
 
 struct InitialSessionConfig {
     provider: String,
@@ -52,17 +60,82 @@ impl AcpConnection {
         let current_mode: GooseMode = config.get_goose_mode().unwrap_or_default();
         let recipe = self.resolve_recipe_from_meta(args.meta.as_ref()).await?;
         let meta = new_session_meta_fields(args.meta.as_ref(), recipe.as_ref())?;
+        // Modified for Local AI Desktop: reconnect a client-owned transcript
+        // into the server's RAM-backed session store as hidden agent context.
+        let restore_session_id = meta_string(args.meta.as_ref(), "restoreSessionId")?;
+        let restore_history = args
+            .meta
+            .as_ref()
+            .and_then(|meta| meta.get("restoreHistory"))
+            .map(|value| {
+                serde_json::from_value::<Vec<RestoredHistoryMessage>>(value.clone()).map_err(
+                    |error| {
+                        agent_client_protocol::Error::invalid_params()
+                            .data(format!("Invalid restore history: {error}"))
+                    },
+                )
+            })
+            .transpose()?
+            .unwrap_or_default();
+        if restore_history.len() > 500
+            || restore_history.iter().any(|message| {
+                !matches!(message.role.as_str(), "user" | "assistant")
+                    || message.text.len() > 64 * 1024
+            })
+            || restore_history
+                .iter()
+                .map(|message| message.text.len())
+                .sum::<usize>()
+                > 4 * 1024 * 1024
+        {
+            return Err(agent_client_protocol::Error::invalid_params()
+                .data("Restore history exceeds supported limits"));
+        }
         let session_name = recipe_title(recipe.as_ref())
             .map(str::to_string)
             .or_else(|| meta.client_title.clone())
             .unwrap_or_else(|| "New Chat".to_string());
 
-        let session = self
-            .services
-            .session_manager
-            .create_session(args.cwd.clone(), session_name, session_type, current_mode)
-            .await
-            .internal_err_ctx("Failed to create session")?;
+        let session = if let Some(session_id) = restore_session_id.as_deref() {
+            if session_id.is_empty()
+                || session_id.len() > 128
+                || !session_id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+            {
+                return Err(agent_client_protocol::Error::invalid_params()
+                    .data("Invalid restore session ID"));
+            }
+            self.services
+                .session_manager
+                .create_session_with_id(
+                    session_id,
+                    args.cwd.clone(),
+                    session_name,
+                    session_type,
+                    current_mode,
+                )
+                .await
+        } else {
+            self.services
+                .session_manager
+                .create_session(args.cwd.clone(), session_name, session_type, current_mode)
+                .await
+        }
+        .internal_err_ctx("Failed to create session")?;
+        for message in restore_history {
+            let message = match message.role.as_str() {
+                "user" => Message::user(),
+                _ => Message::assistant(),
+            }
+            .with_text(message.text)
+            .with_metadata(MessageMetadata::agent_only());
+            self.services
+                .session_manager
+                .add_message(&session.id, &message)
+                .await
+                .internal_err_ctx("Failed to restore client history")?;
+        }
         match self
             .finish_new_session_setup(cx, config, &session, args, recipe, meta)
             .await

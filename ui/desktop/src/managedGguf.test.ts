@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { once } from 'node:events';
 // Local AI Desktop: real process/HTTP integration without allocating model weights.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, writeFile, rm, access, mkdir, readdir } from 'node:fs/promises';
@@ -351,49 +352,20 @@ describe('owned lazy process', () => {
     expect((await readFile(marker, 'utf8')).trim().split('\n')).toHaveLength(1);
   });
   it('generates three budgeted subagents concurrently in a 170K pool and restores the main chat limit', async () => {
-    const p = await service.save({
-      ...base,
-      context: 170 * 1024,
-      cacheK: 'q8_0',
-      cacheV: 'q8_0',
-      flashAttention: 'on',
-    });
+    const p = await service.save({ ...base, context: 170 * 1024, cacheK: 'q8_0', cacheV: 'q8_0', flashAttention: 'on' });
     const endpoint = await service.prepare(p.id!);
-    const childHeaders = {
-      Authorization: `Bearer ${endpoint.key}`,
-      'Content-Type': 'application/json',
-      'X-Local-AI-Agent-Role': 'subagent',
-    };
-    const budgetResponse = await fetch(endpoint.url + '/v1/models?context_limit=1', {
-      headers: childHeaders,
-    });
+    const childHeaders = { Authorization: `Bearer ${endpoint.key}`, 'Content-Type': 'application/json', 'X-Local-AI-Agent-Role': 'subagent' };
+    const budgetResponse = await fetch(endpoint.url + '/v1/models?context_limit=1', { headers: childHeaders });
     const childBudget = (await budgetResponse.json()).data[0].meta.n_ctx;
-    expect(childBudget).toBe(Math.floor((170 * 1024) / 4 / 256) * 256);
-    const replies = await Promise.all(
-      Array.from({ length: 3 }, () =>
-        fetch(endpoint.url + '/v1/chat/completions', {
-          method: 'POST',
-          headers: childHeaders,
-          body: JSON.stringify({
-            model: 'local-gguf',
-            messages: [{ role: 'user', content: 'child' }],
-            testScenario: 'slow',
-          }),
-        })
-      )
-    );
-    await Promise.all(replies.map((reply) => reply.text()));
+    expect(childBudget).toBe(Math.floor(170 * 1024 / 4 / 256) * 256);
+    const replies = await Promise.all(Array.from({ length: 3 }, () => fetch(endpoint.url + '/v1/chat/completions', {
+      method: 'POST', headers: childHeaders,
+      body: JSON.stringify({ model: 'local-gguf', messages: [{ role: 'user', content: 'child' }], testScenario: 'slow' }),
+    })));
+    await Promise.all(replies.map(reply => reply.text()));
     expect(await readFile(activity, 'utf8')).toBe('3');
-    const echo = await fetch(endpoint.url + '/v1/chat/completions', {
-      method: 'POST',
-      headers: childHeaders,
-      body: JSON.stringify({
-        model: 'local-gguf',
-        messages: [],
-        testScenario: 'echo',
-        n_predict: 999999,
-      }),
-    });
+    const echo = await fetch(endpoint.url + '/v1/chat/completions', { method: 'POST', headers: childHeaders,
+      body: JSON.stringify({ model: 'local-gguf', messages: [], testScenario: 'echo', n_predict: 999999 }) });
     const bounded = await echo.json();
     expect(bounded.max_tokens).toBe(childBudget - 11);
     expect(bounded.n_predict).toBe(bounded.max_tokens);
@@ -404,17 +376,9 @@ describe('owned lazy process', () => {
   it('rejects a child prompt exceeding its share before inference and accepts the next main chat', async () => {
     const p = await service.save({ ...base, context: 170 * 1024 });
     const endpoint = await service.prepare(p.id!);
-    const response = await fetch(endpoint.url + '/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${endpoint.key}`,
-        'Content-Type': 'application/json',
-        'X-Local-AI-Agent-Role': 'subagent',
-      },
-      body: JSON.stringify({
-        model: 'local-gguf',
-        messages: [{ role: 'user', content: 'TOO_LARGE_CHILD' }],
-      }),
+    const response = await fetch(endpoint.url + '/v1/chat/completions', { method: 'POST',
+      headers: { Authorization: `Bearer ${endpoint.key}`, 'Content-Type': 'application/json', 'X-Local-AI-Agent-Role': 'subagent' },
+      body: JSON.stringify({ model: 'local-gguf', messages: [{ role: 'user', content: 'TOO_LARGE_CHILD' }] }),
     });
     expect(response.status).toBe(413);
     const detail = (await response.json()).error;
@@ -425,55 +389,25 @@ describe('owned lazy process', () => {
   it('keeps child compaction budgeted and releases scheduler capacity after failure and cancellation', async () => {
     const p = await service.save({ ...base, context: 114688 });
     const endpoint = await service.prepare(p.id!);
-    const headers = {
-      Authorization: `Bearer ${endpoint.key}`,
-      'Content-Type': 'application/json',
-      'X-Local-AI-Agent-Role': 'subagent',
-      'agent-session-id': 'child-compaction',
-    };
-    const payload = {
-      model: 'local-gguf',
-      messages: [
-        { role: 'system', content: 'PRIVATE_COMPACTION_SOURCE' },
-        { role: 'user', content: 'Please summarize the conversation history' },
-      ],
-    };
-    const failed = await fetch(endpoint.url + '/v1/chat/completions', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ ...payload, testScenario: 'upstream-error' }),
-    });
-    expect(failed.status).toBe(400);
-    await failed.text();
-    const echo = await fetch(endpoint.url + '/v1/chat/completions', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ ...payload, testScenario: 'echo' }),
-    });
+    const headers = { Authorization: `Bearer ${endpoint.key}`, 'Content-Type': 'application/json', 'X-Local-AI-Agent-Role': 'subagent', 'agent-session-id': 'child-compaction' };
+    const payload = { model: 'local-gguf', messages: [{ role: 'system', content: 'PRIVATE_COMPACTION_SOURCE' }, { role: 'user', content: 'Please summarize the conversation history' }] };
+    const failed = await fetch(endpoint.url + '/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify({ ...payload, testScenario: 'upstream-error' }) });
+    expect(failed.status).toBe(400); await failed.text();
+    const echo = await fetch(endpoint.url + '/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify({ ...payload, testScenario: 'echo' }) });
     expect((await echo.json()).max_tokens).toBe(28672 - 11);
     const abort = new AbortController();
-    const streaming = await fetch(endpoint.url + '/v1/chat/completions', {
-      method: 'POST',
-      headers,
-      signal: abort.signal,
-      body: JSON.stringify({ ...payload, testScenario: 'slow' }),
-    });
+    const streaming = await fetch(endpoint.url + '/v1/chat/completions', { method: 'POST', headers, signal: abort.signal, body: JSON.stringify({ ...payload, testScenario: 'slow' }) });
     abort.abort();
     await streaming.text().catch(() => {});
     for (let i = 0; i < 100; i++) {
       if ((await service.diagnostics(p.id!)).inferenceQueue.active === 0) break;
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise(resolve => setTimeout(resolve, 10));
     }
-    expect((await service.diagnostics(p.id!)).inferenceQueue).toMatchObject({
-      active: 0,
-      waiting: 0,
-    });
+    expect((await service.diagnostics(p.id!)).inferenceQueue).toMatchObject({ active: 0, waiting: 0 });
     expect(await (await request(endpoint)).text()).toContain('LOCAL_OK');
     await service.shutdown();
-    const files = (await readdir(dir)).filter((file) => file.startsWith('gguf-inference-'));
-    const telemetry = (
-      await Promise.all(files.map((file) => readFile(join(dir, file), 'utf8')))
-    ).join('');
+    const files = (await readdir(dir)).filter(file => file.startsWith('gguf-inference-'));
+    const telemetry = (await Promise.all(files.map(file => readFile(join(dir, file), 'utf8')))).join('');
     expect(telemetry).toContain('child-compaction');
     expect(telemetry).toContain('prompt_counted');
     expect(telemetry).toContain('first_output');
@@ -799,10 +733,16 @@ it('persists a validated external draft profile, switches to normal inference an
 it('invalidates a dead endpoint and recovers through the same durable gateway with a fresh owned child', async () => {
   const profile = await service.save(base);
   const gateway = await service.prepare(profile.id!);
-  expect((await request(gateway)).ok).toBe(true);
+  const response=await request(gateway);
+  expect(response.ok).toBe(true);
+  await response.text();
   const first = (service as unknown as { owned: import('node:child_process').ChildProcess }).owned;
-  first.kill('SIGTERM');
-  await waitFor(() => service.state.phase === 'failed');
+  // Join the actual process lifecycle, not a short polling window racing an
+  // unread successful response and its close/cancellation callbacks.
+  const exited=once(first,'exit');
+  expect(first.kill('SIGTERM')).toBe(true);
+  await exited;
+  expect(service.state.phase).toBe('failed');
   expect((service as unknown as { endpoint?: unknown }).endpoint).toBeUndefined();
   await service.save({ ...profile, context: 16 * 1024 });
   expect((await request(gateway)).ok).toBe(true);

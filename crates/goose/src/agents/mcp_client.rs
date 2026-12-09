@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: revocable admission for incoming and outgoing MCP requests.
 use crate::action_required_manager::{ActionRequiredManager, ElicitationOutcome};
 use crate::agents::tool_execution::ToolCallContext;
 use crate::session_context::{SESSION_ID_HEADER, TOOL_CALL_REQUEST_ID_HEADER, WORKING_DIR_HEADER};

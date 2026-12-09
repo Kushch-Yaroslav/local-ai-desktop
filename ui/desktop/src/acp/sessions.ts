@@ -14,9 +14,17 @@ import {
 } from '@agentclientprotocol/sdk';
 import type { GooseExtension, SessionExportFormat } from '@aaif/goose-acp-client';
 import { getAcpClient } from './acpConnection';
+import { prepareHostBrowserBinding } from './hostBrowserBinding';
+import { isWindowsHostToolsSession, lanSessionMcpServers } from './lanSessionTools';
 import type { ExtensionLoadResult } from '../types/extensions';
 import type { Session } from '../types/session';
 import type { Recipe } from '../recipe';
+import { getTextAndImageContent, type Message } from '../types/message';
+import {
+  isExternalBackendWindow,
+  isRemoteArchiveOnlyWindow,
+  listRemoteSessionArchives,
+} from '../remoteSessionArchive';
 
 interface GooseSessionInfoMeta {
   messageCount?: number;
@@ -161,6 +169,67 @@ export async function acpListSessions(
   cursor?: string | null,
   filter: SessionListFilter = { includeAcp: false }
 ): Promise<SessionListPage> {
+  if (isExternalBackendWindow() || isRemoteArchiveOnlyWindow()) {
+    const [remoteSessions, archives] = await Promise.all([
+      listAllRemoteSessions(filter),
+      listRemoteSessionArchives(),
+    ]);
+    const sessionsById = new Map(remoteSessions.map((session) => [session.id, session]));
+    for (const archive of archives) {
+      const session = archive.session;
+      const remoteItem: SessionListItem = {
+        id: archive.sessionId,
+        name: session.name,
+        workingDir: session.working_dir,
+        updatedAt: session.updated_at,
+        messageCount: session.message_count || archive.messages.length,
+        lastMessageAt: session.last_message_at ?? undefined,
+        createdAt: session.created_at,
+        archivedAt: session.archived_at ?? undefined,
+        projectId: session.project_id ?? undefined,
+        providerId: session.provider_name ?? undefined,
+        modelId: session.model_config?.model_name,
+        userSetName: session.user_set_name,
+        hasRecipe: Boolean(session.recipe),
+        sessionType: session.session_type,
+      };
+      const existing = sessionsById.get(remoteItem.id);
+      sessionsById.set(
+        remoteItem.id,
+        existing
+          ? {
+              ...remoteItem,
+              ...existing,
+              name: remoteItem.name || existing.name,
+              workingDir: remoteItem.workingDir || existing.workingDir,
+              messageCount: Math.max(remoteItem.messageCount, existing.messageCount),
+            }
+          : remoteItem
+      );
+    }
+
+    const keyword = filter.keyword?.trim().toLowerCase();
+    const sessions = [...sessionsById.values()]
+      .filter((session) => {
+        if (!keyword) return true;
+        return [session.name, session.workingDir, session.lastMessageAt]
+          .filter(Boolean)
+          .some((value) => value!.toLowerCase().includes(keyword));
+      })
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+
+    const cursorPage = cursor?.startsWith('remote-archive:')
+      ? Number.parseInt(cursor.slice('remote-archive:'.length), 10) || 0
+      : 0;
+    const pageSize = 50;
+    const start = cursorPage * pageSize;
+    const page = sessions.slice(start, start + pageSize);
+    return {
+      sessions: page,
+      nextCursor: start + pageSize < sessions.length ? `remote-archive:${cursorPage + 1}` : null,
+    };
+  }
+
   const client = await getAcpClient();
   const request: ListSessionsRequest = {};
   if (cursor) {
@@ -173,6 +242,42 @@ export async function acpListSessions(
   if (keyword) {
     meta.query = keyword;
   }
+  request._meta = meta;
+  const response = await client.connection.agent.request(methods.agent.session.list, request);
+  return {
+    sessions: response.sessions.map(sessionInfoToListItem),
+    nextCursor: response.nextCursor ?? null,
+  };
+}
+
+async function listAllRemoteSessions(filter: SessionListFilter): Promise<SessionListItem[]> {
+  const sessions: SessionListItem[] = [];
+  const seenCursors = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page = await listRemoteSessionsPage(cursor, filter);
+    sessions.push(...page.sessions);
+    cursor = page.nextCursor;
+    if (cursor && seenCursors.has(cursor)) {
+      throw new Error('The session list returned a repeated pagination cursor.');
+    }
+    if (cursor) seenCursors.add(cursor);
+  } while (cursor);
+  return sessions;
+}
+
+async function listRemoteSessionsPage(
+  cursor: string | null,
+  filter: SessionListFilter
+): Promise<SessionListPage> {
+  const client = await getAcpClient();
+  const request: ListSessionsRequest = {};
+  if (cursor) request.cursor = cursor;
+  const meta: Record<string, unknown> = {
+    types: filter.includeAcp ? SESSION_LIST_TYPES_WITH_ACP : SESSION_LIST_TYPES,
+  };
+  const keyword = filter.keyword?.trim();
+  if (keyword) meta.query = keyword;
   request._meta = meta;
   const response = await client.connection.agent.request(methods.agent.session.list, request);
   return {
@@ -220,6 +325,7 @@ export async function acpGetSessionListItem(sessionId: string): Promise<SessionL
 }
 
 export async function acpLoadSession(sessionId: string): Promise<AcpLoadSessionResult> {
+  await prepareHostBrowserBinding();
   const pendingLoad = inFlightSessionLoads.get(sessionId);
   if (pendingLoad) {
     return pendingLoad;
@@ -242,13 +348,14 @@ export function isAcpSessionLoadInFlight(sessionId: string): boolean {
 
 async function loadAcpSession(sessionId: string): Promise<AcpLoadSessionResult> {
   const client = await getAcpClient();
+  const mcpServers = await lanSessionMcpServers();
   const modeRevision = getSessionModeRevision(sessionId);
   const initialSessionInfoResponse = await client.goose.sessionInfo_unstable({ sessionId });
   const initialSessionInfo = initialSessionInfoResponse.session;
   const response = await client.connection.agent.request(methods.agent.session.load, {
     sessionId,
     cwd: initialSessionInfo.cwd,
-    mcpServers: [],
+    mcpServers,
   });
   rememberSessionConfiguration(sessionId, response, modeRevision);
   // Loading can populate missing provider/model metadata.
@@ -273,6 +380,11 @@ export interface AcpRecipeOptions {
   recipeParameterScopeId?: string;
 }
 
+export interface AcpRestoreOptions {
+  sessionId: string;
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+}
+
 /**
  * `gooseExtensions` is three-valued: `undefined` leaves the key out so the backend
  * uses the configured set, while `[]` asks for a session with no extensions. The
@@ -281,24 +393,39 @@ export interface AcpRecipeOptions {
 export async function acpNewSession(
   cwd: string,
   gooseExtensions: GooseExtension[] | undefined,
-  recipe?: AcpRecipeOptions
+  recipe?: AcpRecipeOptions,
+  restore?: AcpRestoreOptions
 ): Promise<AcpNewSessionResult> {
+  const windowsHostTools = isWindowsHostToolsSession();
+  gooseExtensions = windowsHostTools ? [] : await prepareHostBrowserBinding(gooseExtensions);
   const client = await getAcpClient();
   const meta: Record<string, unknown> = { client: 'goose-desktop' };
+  if (windowsHostTools) meta.windowsHostTools = true;
   if (gooseExtensions !== undefined) {
     meta.enabledExtensions = gooseExtensions;
   }
-  if (recipe?.recipeId) {
+  if (!windowsHostTools && recipe?.recipeId) {
     meta.recipeId = recipe.recipeId;
-  } else if (recipe?.recipeDeeplink) {
+  } else if (!windowsHostTools && recipe?.recipeDeeplink) {
     meta.recipeDeeplink = recipe.recipeDeeplink;
   }
-  if (recipe?.recipeParameterScopeId) {
+  if (!windowsHostTools && recipe?.recipeParameterScopeId) {
     meta.recipeParameterScopeId = recipe.recipeParameterScopeId;
   }
-  const request: NewSessionRequest = { cwd, mcpServers: [], _meta: meta };
+  if (restore) {
+    meta.restoreSessionId = restore.sessionId;
+    meta.restoreHistory = restore.history;
+  }
+  const request: NewSessionRequest = {
+    cwd,
+    mcpServers: await lanSessionMcpServers(),
+    _meta: meta,
+  };
   const response = await client.connection.agent.request(methods.agent.session.new, request);
   const sessionId = String(response.sessionId);
+  if (restore && sessionId !== restore.sessionId) {
+    throw new Error('The remote backend did not restore the client session ID.');
+  }
   rememberSessionConfiguration(sessionId, response);
   const sessionInfoResponse = await client.goose.sessionInfo_unstable({ sessionId });
 
@@ -309,12 +436,58 @@ export async function acpNewSession(
   };
 }
 
+export function remoteHistoryForRestore(messages: Message[]): AcpRestoreOptions['history'] {
+  let totalBytes = 0;
+  const utf8Size = (value: string) => new TextEncoder().encode(value).length;
+  const history = messages
+    .filter(
+      (message) =>
+        (message.role === 'user' || message.role === 'assistant') &&
+        message.metadata.agentVisible !== false
+    )
+    .slice(-500)
+    .map((message) => {
+      const { textContent, imagePaths } = getTextAndImageContent(message);
+      const text = [
+        textContent,
+        ...message.content.flatMap((content) => {
+          if (content.type === 'toolRequest') {
+            return [`[Tool call: ${content.toolCall.name ?? 'tool'}]`];
+          }
+          if (content.type === 'toolResponse') {
+            const result = JSON.stringify(content.toolResult);
+            return result ? [`[Tool result: ${result.slice(0, 12000)}]`] : [];
+          }
+          return [];
+        }),
+        ...(imagePaths.length
+          ? [`[${imagePaths.length} prior image attachment(s) are on the client]`]
+          : []),
+      ]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 64 * 1024);
+      totalBytes += utf8Size(text);
+      return { role: message.role, text };
+    })
+    .filter((message) => message.text.length > 0);
+
+  while (totalBytes > 4 * 1024 * 1024 && history.length > 1) {
+    const removed = history.shift();
+    totalBytes -= utf8Size(removed?.text ?? '');
+  }
+  return history;
+}
+
 export async function acpDeleteSession(sessionId: string): Promise<void> {
   const client = await getAcpClient();
   try {
     await client.connection.agent.request(methods.agent.session.delete, { sessionId });
   } catch (error) {
     if (!isSessionNotFoundError(error)) throw error;
+  }
+  if (isExternalBackendWindow() || isRemoteArchiveOnlyWindow()) {
+    await window.electron.remoteSessionArchiveDelete(sessionId);
   }
 }
 
@@ -332,7 +505,7 @@ export class ActiveSessionDeletionError extends Error {
   }
 }
 
-function isSessionNotFoundError(error: unknown): boolean {
+export function isSessionNotFoundError(error: unknown): boolean {
   const candidate = error as { message?: unknown; data?: unknown };
   const message = [candidate?.message, candidate?.data, error]
     .map((value) => {

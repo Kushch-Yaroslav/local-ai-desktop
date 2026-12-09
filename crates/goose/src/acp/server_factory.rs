@@ -4,7 +4,6 @@ use crate::acp::server::{
 };
 use crate::agents::GoosePlatform;
 use crate::agents::StateMachineServices;
-use crate::config::paths::Paths;
 use crate::session::SessionManager;
 use crate::source_roots::SourceRoot;
 use anyhow::Result;
@@ -33,7 +32,10 @@ pub struct AcpServer {
 
 impl AcpServer {
     pub fn new(config: AcpServerFactoryConfig) -> Self {
-        let data_dir = Paths::data_dir();
+        // Modified for Local AI Desktop: LAN clients keep durable chat history
+        // locally; a share server can place its active ACP session database in
+        // a RAM-backed directory without moving provider configuration.
+        let data_dir = crate::session::session_manager::session_data_dir();
         Self {
             config,
             data_dir,

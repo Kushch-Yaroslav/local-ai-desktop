@@ -4,6 +4,7 @@ import { memoryMessages, useMemoryMonitoringPreference } from '../localInference
 import { useState, useEffect, useRef } from 'react';
 import { defineMessages, useIntl } from '../../../i18n';
 import { Switch } from '../../ui/switch';
+import { Input } from '../../ui/input';
 import { Button } from '../../ui/button';
 import { ChevronDown, Settings } from 'lucide-react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog';
@@ -155,6 +156,16 @@ const i18n = defineMessages({
     defaultMessage: 'Toggle notifications on and adjust settings as desired',
   },
   close: { id: 'settings.close', defaultMessage: 'Close' },
+  torOnlyTitle: { id: 'settings.torOnly.title', defaultMessage: 'Tor-only' },
+  torOnlyDesc: {
+    id: 'settings.torOnly.description',
+    defaultMessage: 'Route model provider API requests from new app-managed chats through a SOCKS5h proxy.',
+  },
+  torProxyLabel: { id: 'settings.torOnly.proxyLabel', defaultMessage: 'SOCKS5h proxy address' },
+  torOnlyNote: {
+    id: 'settings.torOnly.note',
+    defaultMessage: 'Tor must already be running. If the proxy is unreachable, remote model requests fail instead of connecting directly. Local model servers on this computer remain reachable. Open chats keep their current backend; external ACP backends are not controlled here. Live voice is unavailable in Tor-only mode because its WebRTC media does not use SOCKS5h.',
+  },
 });
 
 const LANGUAGE_OPTIONS: Array<{ value: LanguageSetting; message: keyof typeof i18n }> = [
@@ -192,6 +203,8 @@ export default function AppSettingsSection({ scrollToSection }: AppSettingsSecti
   const memoryMonitoring = useMemoryMonitoringPreference();
   const [showPricing, setShowPricing] = useState(true);
   const [language, setLanguage] = useState<LanguageSetting>('system');
+  const [torOnlyEnabled, setTorOnlyEnabled] = useState(false);
+  const [torSocks5hProxy, setTorSocks5hProxy] = useState('socks5h://127.0.0.1:9050');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const updateSectionRef = useRef<HTMLDivElement>(null);
   const shouldShowUpdates = !window.appConfig.get('GOOSE_VERSION');
@@ -219,7 +232,30 @@ export default function AppSettingsSection({ scrollToSection }: AppSettingsSecti
   useEffect(() => {
     window.electron.getSetting('showPricing').then(setShowPricing);
     window.electron.getSetting('language').then((value) => setLanguage(value ?? 'system'));
+    window.electron.getSetting('torOnlyEnabled').then((value) => setTorOnlyEnabled(value ?? false));
+    window.electron.getSetting('torSocks5hProxy').then((value) => setTorSocks5hProxy(value ?? 'socks5h://127.0.0.1:9050'));
   }, []);
+
+  const isValidTorProxy = (value: string) => {
+    try {
+      const uri = new URL(value);
+      return uri.protocol === 'socks5h:' && !!uri.hostname && !uri.username && !uri.password;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleTorOnlyToggle = async (checked: boolean) => {
+    if (checked && !isValidTorProxy(torSocks5hProxy)) return;
+    setTorOnlyEnabled(checked);
+    await window.electron.setSetting('torOnlyEnabled', checked);
+  };
+
+  const handleTorProxyBlur = async () => {
+    if (isValidTorProxy(torSocks5hProxy)) {
+      await window.electron.setSetting('torSocks5hProxy', torSocks5hProxy.trim());
+    }
+  };
 
   useEffect(() => {
     if (scrollToSection === 'update' && updateSectionRef.current) {
@@ -471,6 +507,41 @@ export default function AppSettingsSection({ scrollToSection }: AppSettingsSecti
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-lg">
+        <CardHeader className="pb-0">
+          <CardTitle>{intl.formatMessage(i18n.torOnlyTitle)}</CardTitle>
+          <CardDescription>{intl.formatMessage(i18n.torOnlyDesc)}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 px-4 pt-4">
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor="tor-only-enabled" className="text-xs text-text-primary">
+              {intl.formatMessage(i18n.torOnlyTitle)}
+            </label>
+            <Switch
+              id="tor-only-enabled"
+              variant="mono"
+              checked={torOnlyEnabled}
+              disabled={!isValidTorProxy(torSocks5hProxy)}
+              onCheckedChange={handleTorOnlyToggle}
+            />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="tor-socks5h-proxy" className="text-xs text-text-primary">
+              {intl.formatMessage(i18n.torProxyLabel)}
+            </label>
+            <Input
+              id="tor-socks5h-proxy"
+              value={torSocks5hProxy}
+              aria-invalid={!isValidTorProxy(torSocks5hProxy)}
+              onChange={(event) => setTorSocks5hProxy(event.target.value)}
+              onBlur={handleTorProxyBlur}
+              placeholder="socks5h://127.0.0.1:9050"
+            />
+          </div>
+          <p className="text-xs text-text-secondary">{intl.formatMessage(i18n.torOnlyNote)}</p>
         </CardContent>
       </Card>
 

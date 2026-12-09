@@ -31,6 +31,10 @@ type ReadinessFetch = (input: string, init?: ReadinessFetchInit) => Promise<Resp
 export interface StartGooseServeOptions extends FindGooseBinaryOptions {
   dir?: string;
   serverSecret: string;
+  // Modified for Local AI Desktop: opt-in LAN serving uses a RAM-backed session data directory.
+  bindHost?: string;
+  enableScheduler?: boolean;
+  serverSessionDataDir?: string;
   tls?: boolean;
   env?: Record<string, string | undefined>;
   loginShellPath?: string | null;
@@ -101,12 +105,12 @@ export const findGooseBinaryPath = (options: FindGooseBinaryOptions = {}): strin
   );
 };
 
-const findAvailablePort = (): Promise<number> => {
+const findAvailablePort = (host = '127.0.0.1'): Promise<number> => {
   return new Promise((resolve, reject) => {
     const server = createServer();
 
     server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(0, host, () => {
       const { port } = server.address() as { port: number };
       server.close(() => {
         resolve(port);
@@ -136,10 +140,7 @@ const appendErrorTail = (target: string[], lines: string[], maxLines = 100): voi
 const CERT_FINGERPRINT_PREFIX = 'GOOSED_CERT_FINGERPRINT=';
 const TLS_FINGERPRINT_TIMEOUT_MS = 5000;
 
-const fetchStatus = async (
-  statusUrl: string,
-  readinessFetch: ReadinessFetch
-): Promise<boolean> => {
+const fetchStatus = async (statusUrl: string, readinessFetch: ReadinessFetch): Promise<boolean> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 1000);
 
@@ -326,6 +327,9 @@ const buildGooseServeEnv = (
 export const startGooseServe = async ({
   dir,
   serverSecret,
+  bindHost = '127.0.0.1',
+  enableScheduler = true,
+  serverSessionDataDir,
   tls = false,
   env: additionalEnv = {},
   loginShellPath,
@@ -354,7 +358,7 @@ export const startGooseServe = async ({
     throw new Error(withStartupDiagnosticsPath(message, startupDiagnosticsPath), { cause: error });
   }
 
-  const port = await findAvailablePort();
+  const port = await findAvailablePort(bindHost);
   const localServeScheme: LocalServeScheme = tls ? 'https' : 'http';
   const { httpBaseUrl, statusUrl, healthUrl, acpUrl, redactedAcpUrl } = buildLocalServeUrls(
     port,
@@ -367,9 +371,9 @@ export const startGooseServe = async ({
     ...(tls ? ['--tls'] : []),
     '--platform',
     'desktop',
-    '--enable-scheduler',
+    ...(enableScheduler ? ['--enable-scheduler'] : []),
     '--host',
-    '127.0.0.1',
+    bindHost,
     '--port',
     String(port),
   ];
@@ -392,7 +396,15 @@ export const startGooseServe = async ({
   }
 
   const spawnOptions = {
-    env: buildGooseServeEnv(secretKey, goosePath, additionalEnv, loginShellPath),
+    env: buildGooseServeEnv(
+      secretKey,
+      goosePath,
+      {
+        ...additionalEnv,
+        GOOSE_SESSION_DATA_DIR: serverSessionDataDir,
+      },
+      loginShellPath
+    ),
     cwd: workingDir,
     windowsHide: true,
     shell: false as const,

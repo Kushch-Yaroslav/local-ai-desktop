@@ -39,8 +39,17 @@ export async function registerLocalProfile(profile: GgufProfile): Promise<GgufPr
     toolshim: false,
   };
   if (profile.providerId && profile.providerId !== 'local') {
-    await acpUpdateCustomProviderFromRequest(profile.providerId, request);
-    return profile;
+    try {
+      await acpUpdateCustomProviderFromRequest(profile.providerId, request);
+      return profile;
+    } catch (error) {
+      // A profile may outlive the provider store (fresh installation or isolated
+      // Desktop data root). Repair only the backend's exact missing custom-ID
+      // response; never hide validation/auth/transport failures or edit bundled providers.
+      const rpc = error as { code?: number; data?: unknown };
+      if (!profile.providerId.startsWith('custom_') || rpc?.code !== -32602 ||
+          rpc.data !== `Unknown provider: ${profile.providerId}`) throw error;
+    }
   }
   const created = await acpCreateCustomProviderFromRequest(request);
   const saved = { ...profile, providerId: created.provider_name };

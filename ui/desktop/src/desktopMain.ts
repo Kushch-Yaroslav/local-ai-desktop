@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: restore reviewed v0.4.1 native choice compatibility.
 import { setImmediate } from 'node:timers';
 import { revealWindow } from './windowActivation';
 // Modified for Local AI Desktop: native shared browser surfaces and isolated test controls.
@@ -6,7 +7,17 @@ import { registerStorageIpc } from './storageIpc';
 import { readStorageConfiguration, initializeDefaultStorage } from './storagePaths';
 import { sampleMemory } from './memoryTelemetry';
 // Modified for Local AI Desktop: isolated dev storage and managed GGUF inference.
-import { registerManagedGguf, shutdownManagedGguf } from './managedGguf';
+import {
+  registerManagedGguf,
+  releaseRemoteGgufControlLeases,
+  shutdownManagedGguf,
+} from './managedGguf';
+import { startLanContextBridge, type LanContextBridge } from './lanContextBridge';
+import {
+  selectWindowsHostAddress,
+  startWindowsHostTools,
+  type WindowsHostToolsLease,
+} from './windowsHostTools';
 import type {
   IpcMainInvokeEvent,
   OpenDialogOptions,
@@ -34,6 +45,8 @@ import {
 import { pathToFileURL, format as formatUrl, URLSearchParams } from 'node:url';
 import { fetchAllowlistContent, parseAllowlistCommands } from './allowlistFetcher';
 import { Buffer } from 'node:buffer';
+// Modified for Local AI Desktop: fixed-ID Goose Secure host-model switching.
+import { request as httpRequest } from 'node:http';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import started from 'electron-squirrel-startup';
@@ -56,6 +69,7 @@ import { ensureWinShims } from './utils/winShims';
 import { addRecentDir, loadRecentDirs } from './utils/recentDirs';
 import { formatAppName, errorMessage, formatErrorForLogging } from './utils/conversionUtils';
 import { isRetiredGooseChatApp } from './utils/retiredApps';
+import { canonicalGooseSecureModelProfileId } from './secureModelProfiles';
 import type { Settings, SettingKey } from './utils/settings';
 import { defaultSettings, getKeyboardShortcuts } from './utils/settings';
 import * as crypto from 'crypto';
@@ -83,7 +97,14 @@ import {
 } from './desktopFileAccess';
 import { getWindowIconFilename } from './utils/windowIcon';
 
-const windowIconPath = path.join(__dirname, '../images', getWindowIconFilename(process.platform));
+const windowIconFilename = getWindowIconFilename(process.platform);
+const windowIconCandidates = [
+  path.join(__dirname, '../images', windowIconFilename),
+  path.join(process.resourcesPath, 'images', windowIconFilename),
+  path.join(process.cwd(), 'src', 'images', windowIconFilename),
+];
+const windowIconPath =
+  windowIconCandidates.find((candidate) => fsSync.existsSync(candidate)) ?? windowIconCandidates[0];
 
 function shouldSetupUpdater(): boolean {
   // Setup updater if either the flag is enabled OR dev updates are enabled
@@ -1043,6 +1064,8 @@ const getExternalBackendForCsp = (settings: Settings) => {
 let appConfig = {
   GOOSE_DEFAULT_PROVIDER: defaultProvider,
   GOOSE_DEFAULT_MODEL: defaultModel,
+  // Modified for Local AI Desktop: expose the current OS for LAN client tool selection.
+  GOOSE_PLATFORM: process.platform,
   GOOSE_PREDEFINED_MODELS: predefinedModels,
   GOOSE_PATH_ROOT:
     sanitizeGoosePathRoot(process.env) ?? path.join(app.getPath('userData'), 'goose-backend'),
@@ -1088,6 +1111,81 @@ function getRegularWindows(): BrowserWindow[] {
 }
 
 const gooseServeLeases = new GooseServeLeaseRegistry(log);
+// Local AI Desktop: Windows client tools live only while a Windows remote session is configured.
+let windowsHostToolsLease: WindowsHostToolsLease | null = null;
+let windowsHostToolsStartFlight: Promise<WindowsHostToolsLease> | null = null;
+
+async function ensureWindowsHostTools(
+  workspaceRoot: string,
+  preferredPeerAddress?: string
+): Promise<WindowsHostToolsLease> {
+  if (process.platform !== 'win32') {
+    throw new Error('Windows-host инструменты требуют Windows-клиент.');
+  }
+  const requestedRoot = path.resolve(workspaceRoot);
+  const requestedHost = selectWindowsHostAddress(preferredPeerAddress);
+  if (
+    windowsHostToolsLease &&
+    windowsHostToolsLease.workspaceRoot.toLowerCase() === requestedRoot.toLowerCase() &&
+    new URL(windowsHostToolsLease.serverConfig.url).hostname === requestedHost
+  ) {
+    return windowsHostToolsLease;
+  }
+  if (windowsHostToolsStartFlight) {
+    await windowsHostToolsStartFlight.catch(() => {});
+    if (
+      windowsHostToolsLease &&
+      windowsHostToolsLease.workspaceRoot.toLowerCase() === requestedRoot.toLowerCase() &&
+      new URL(windowsHostToolsLease.serverConfig.url).hostname === requestedHost
+    ) {
+      return windowsHostToolsLease;
+    }
+  }
+  if (windowsHostToolsLease) {
+    await windowsHostToolsLease.close().catch(() => {});
+    windowsHostToolsLease = null;
+  }
+
+  const startFlight = startWindowsHostTools(workspaceRoot, preferredPeerAddress);
+  windowsHostToolsStartFlight = startFlight;
+  try {
+    windowsHostToolsLease = await startFlight;
+    return windowsHostToolsLease;
+  } finally {
+    if (windowsHostToolsStartFlight === startFlight) windowsHostToolsStartFlight = null;
+  }
+}
+
+async function stopWindowsHostTools(): Promise<void> {
+  await windowsHostToolsStartFlight?.catch(() => {});
+  const lease = windowsHostToolsLease;
+  windowsHostToolsLease = null;
+  if (lease)
+    await lease.close().catch((error) => log.warn('Could not stop Windows-host tools', error));
+}
+
+// Modified for Local AI Desktop: serve a LAN-only Goose backend with volatile session storage.
+interface LanShareLease {
+  result: Awaited<ReturnType<typeof startGooseServe>>;
+  serverSecret: string;
+  certFingerprint: string;
+  workingDir: string;
+  port: number;
+  sessionDataDir: string;
+  certificateTrust: BackendCertificateTrustRegistration;
+  contextBridge: LanContextBridge;
+}
+
+interface LanShareStatus {
+  running: boolean;
+  urls: string[];
+  serverSecret: string | null;
+  certFingerprint: string | null;
+  workingDir: string | null;
+}
+
+let lanShareLease: LanShareLease | null = null;
+let lanShareStartFlight: Promise<LanShareStatus> | null = null;
 const storageService = new StorageService({
   ...storageDefaults,
   electronRoot: app.getPath('userData') || originalElectronRoot,
@@ -1096,8 +1194,195 @@ const storageService = new StorageService({
 });
 registerStorageIpc(storageService, async () => {
   await gooseServeLeases.cleanupAll();
+  await stopLanShareServer();
   await shutdownManagedGguf();
 });
+
+function getDefaultRouteInterface(): string | null {
+  if (process.platform !== 'linux') return null;
+  try {
+    const routes = fsSync
+      .readFileSync('/proc/net/route', 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .slice(1)
+      .flatMap((line) => {
+        const fields = line.trim().split(/\s+/);
+        if (fields[1] !== '00000000' || !(Number.parseInt(fields[3] ?? '0', 16) & 1)) {
+          return [];
+        }
+        const metric = Number.parseInt(fields[6] ?? '', 10);
+        return fields[0] && Number.isFinite(metric) ? [{ name: fields[0], metric }] : [];
+      })
+      .sort((left, right) => left.metric - right.metric);
+    return routes[0]?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function isPrivateLanIpv4(address: string): boolean {
+  return (
+    /^10\./.test(address) ||
+    /^192\.168\./.test(address) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(address)
+  );
+}
+
+function getLanIpv4Addresses(): string[] {
+  const interfaces = Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) =>
+    (addresses ?? [])
+      .filter(
+        (network) =>
+          !network.internal && network.family === 'IPv4' && isPrivateLanIpv4(network.address)
+      )
+      .map((network) => ({ name, address: network.address }))
+  );
+  if (!interfaces.length) return [];
+
+  // A Windows laptop connects to Ubuntu through Wi-Fi. Prefer that adapter so
+  // Docker bridges, VPNs, and unrelated Ethernet addresses are never offered.
+  const wireless = interfaces.filter(({ name }) => /^(wl|wlan|wifi)/i.test(name));
+  const routeInterface = getDefaultRouteInterface();
+  const preferred =
+    wireless.find(({ name }) => name === routeInterface) ??
+    wireless[0] ??
+    interfaces.find(({ name }) => name === routeInterface) ??
+    interfaces.find(
+      ({ name }) => !/^(docker|br-|veth|virbr|cni|podman|tun|tap|tailscale|wg|zt)/i.test(name)
+    ) ??
+    interfaces[0];
+
+  // One address keeps the Windows setup screen unambiguous.
+  return preferred ? [preferred.address] : [];
+}
+
+async function stopLanShareServer(): Promise<void> {
+  const lease = lanShareLease;
+  lanShareLease = null;
+  if (!lease) return;
+
+  try {
+    releaseRemoteGgufControlLeases();
+    await lease.result.cleanup();
+  } finally {
+    lease.certificateTrust.release();
+    try {
+      await lease.contextBridge.close();
+    } finally {
+      await fs.rm(lease.sessionDataDir, { recursive: true, force: true });
+    }
+  }
+}
+
+async function getLanShareStatus(): Promise<LanShareStatus> {
+  if (lanShareLease?.result.hasExited()) {
+    await stopLanShareServer();
+  }
+  if (!lanShareLease) {
+    return {
+      running: false,
+      urls: [],
+      serverSecret: null,
+      certFingerprint: null,
+      workingDir: null,
+    };
+  }
+
+  return {
+    running: true,
+    urls: getLanIpv4Addresses().map((address) => `https://${address}:${lanShareLease!.port}`),
+    serverSecret: lanShareLease.serverSecret,
+    certFingerprint: lanShareLease.certFingerprint,
+    workingDir: lanShareLease.workingDir,
+  };
+}
+
+async function startLanShareServer(workingDirInput: unknown): Promise<LanShareStatus> {
+  if (lanShareLease) return getLanShareStatus();
+  if (lanShareStartFlight) return lanShareStartFlight;
+
+  lanShareStartFlight = (async () => {
+    if (process.platform !== 'linux') {
+      throw new Error('Режим «Раздаю» сейчас доступен на Ubuntu/Linux.');
+    }
+    const requestedDir = typeof workingDirInput === 'string' ? workingDirInput.trim() : '';
+    const workingDir = requestedDir || os.homedir();
+    if (!path.isAbsolute(workingDir)) {
+      throw new Error('Укажите абсолютный путь к каталогу на раздающем компьютере.');
+    }
+    const workingDirStats = await fs.stat(workingDir);
+    if (!workingDirStats.isDirectory()) {
+      throw new Error('Выбранный путь не является каталогом.');
+    }
+
+    await storageService.confirmStartup();
+    const serverSecret = crypto.randomBytes(32).toString('hex');
+    const certificateTrust = trustBackendCertificate('127.0.0.1', null);
+    let sessionDataDir: string | null = null;
+    let contextBridge: LanContextBridge | null = null;
+    try {
+      sessionDataDir = await fs.mkdtemp('/dev/shm/local-ai-desktop-sessions-');
+      contextBridge = await startLanContextBridge();
+      const result = await startGooseServe({
+        serverSecret,
+        dir: workingDir,
+        bindHost: '0.0.0.0',
+        enableScheduler: false,
+        serverSessionDataDir: sessionDataDir,
+        tls: true,
+        env: {
+          GOOSE_PATH_ROOT: appConfig.GOOSE_PATH_ROOT as string | undefined,
+          LOCAL_AI_GGUF_BRIDGE_URL: contextBridge.url,
+          LOCAL_AI_GGUF_BRIDGE_SECRET: contextBridge.secret,
+        },
+        loginShellPath: await getLoginShellPath(log),
+        isPackaged: app.isPackaged,
+        resourcesPath: app.isPackaged ? process.resourcesPath : undefined,
+        logger: log,
+        diagnosticsDir: STARTUP_LOGS_DIR,
+        readinessFetch: net.fetch as unknown as typeof globalThis.fetch,
+      });
+
+      if (!result.certFingerprint) {
+        await result.cleanup();
+        throw new Error('goose serve запустился без TLS-отпечатка сертификата.');
+      }
+      const certFingerprint = normalizeFingerprint(result.certFingerprint);
+      certificateTrust.trust.fingerprint = certFingerprint;
+      const port = Number(new URL(result.acpUrl).port);
+      if (!Number.isInteger(port) || port <= 0) {
+        await result.cleanup();
+        throw new Error('Не удалось определить порт сервера.');
+      }
+
+      lanShareLease = {
+        result,
+        serverSecret,
+        certFingerprint,
+        workingDir,
+        port,
+        sessionDataDir,
+        certificateTrust,
+        contextBridge,
+      };
+      return getLanShareStatus();
+    } catch (error) {
+      certificateTrust.release();
+      await contextBridge?.close().catch(() => {});
+      if (sessionDataDir) {
+        await fs.rm(sessionDataDir, { recursive: true, force: true });
+      }
+      throw error;
+    }
+  })();
+
+  try {
+    return await lanShareStartFlight;
+  } finally {
+    lanShareStartFlight = null;
+  }
+}
 
 // Modified for Local AI Desktop: Live Browser runtime (Playwright Page + MCP
 // browser tools + control/SSE API). One manager for the whole app; the
@@ -1119,11 +1404,87 @@ interface CreateChatOptions {
   recipeId?: string;
   scheduledJobId?: string;
   recipeParameters?: Record<string, string>;
+  remoteArchiveOnly?: boolean;
 }
 
 const createChat = async (
   app: App,
   options: CreateChatOptions = {}
+): Promise<BrowserWindow | undefined> => {
+  return createChatWithBackend(app, options);
+};
+// Normal Host mode preserves Goose's unrestricted user execution environment.
+async function startDesktopHostBackend(workingDir: string): Promise<GooseServeLease> {
+  const serverSecret = crypto.randomBytes(32).toString('hex');
+  const localCertificateTrust = trustBackendCertificate('127.0.0.1', null);
+  const torOnlySettings = getSettings();
+
+  const loginShellPath = await getLoginShellPath(log);
+
+  let gooseServeResult: Awaited<ReturnType<typeof startGooseServe>>;
+  try {
+    gooseServeResult = await startGooseServe({
+      serverSecret,
+      dir: workingDir,
+      tls: true,
+      env: {
+        GOOSE_PATH_ROOT: appConfig.GOOSE_PATH_ROOT as string | undefined,
+        GOOSE_TOR_ONLY: torOnlySettings.torOnlyEnabled ? '1' : '0',
+        GOOSE_TOR_SOCKS5H: torOnlySettings.torSocks5hProxy,
+        ...(torOnlySettings.torOnlyEnabled
+          ? {
+              ALL_PROXY: torOnlySettings.torSocks5hProxy,
+              all_proxy: torOnlySettings.torSocks5hProxy,
+              HTTP_PROXY: torOnlySettings.torSocks5hProxy,
+              HTTPS_PROXY: torOnlySettings.torSocks5hProxy,
+              http_proxy: torOnlySettings.torSocks5hProxy,
+              https_proxy: torOnlySettings.torSocks5hProxy,
+              NO_PROXY: 'localhost,127.0.0.1,::1',
+              no_proxy: 'localhost,127.0.0.1,::1',
+            }
+          : {}),
+      },
+      loginShellPath,
+      isPackaged: app.isPackaged,
+      resourcesPath: app.isPackaged ? process.resourcesPath : undefined,
+      logger: log,
+      diagnosticsDir: STARTUP_LOGS_DIR,
+      readinessFetch: net.fetch as unknown as typeof globalThis.fetch,
+    });
+    if (!gooseServeResult.certFingerprint) {
+      await gooseServeResult.cleanup();
+      throw new Error('goose serve started with TLS but did not return a certificate fingerprint');
+    }
+
+    const localCertFingerprint = normalizeFingerprint(gooseServeResult.certFingerprint);
+    if (
+      localCertificateTrust.trust.fingerprint &&
+      localCertificateTrust.trust.fingerprint !== localCertFingerprint
+    ) {
+      await gooseServeResult.cleanup();
+      throw new Error('goose serve TLS certificate fingerprint did not match readiness probe');
+    }
+    localCertificateTrust.trust.fingerprint = localCertFingerprint;
+  } catch (error) {
+    localCertificateTrust.release();
+    throw error;
+  }
+
+  const cleanupGooseServe = gooseServeResult.cleanup;
+  gooseServeResult.cleanup = async () => {
+    try {
+      await cleanupGooseServe();
+    } finally {
+      localCertificateTrust.release();
+    }
+  };
+  return gooseServeLeases.create(gooseServeResult, serverSecret);
+}
+
+const createChatWithBackend = async (
+  app: App,
+  options: CreateChatOptions = {},
+  retainedLease?: GooseServeLease
 ): Promise<BrowserWindow | undefined> => {
   const {
     initialMessage,
@@ -1140,7 +1501,7 @@ const createChat = async (
 
   let externalBackend: ExternalBackend | null;
   try {
-    externalBackend = getActiveExternalBackend(settings);
+    externalBackend = options.remoteArchiveOnly ? null : getActiveExternalBackend(settings);
   } catch (error) {
     dialog.showMessageBoxSync({
       type: 'error',
@@ -1188,11 +1549,15 @@ const createChat = async (
     }
   }
 
-  const serverSecret = externalBackend ? externalBackend.secret : GENERATED_SECRET;
-  let workingDir = resolveWorkingDir(externalBackend?.workingDir, dir, os.homedir());
+  const serverSecret = externalBackend
+    ? externalBackend.secret
+    : crypto.randomBytes(32).toString('hex');
+  const workingDir = resolveWorkingDir(externalBackend?.workingDir, dir, os.homedir());
   let gooseServeLease: GooseServeLease | null = null;
 
-  if (externalBackend) {
+  if (retainedLease) {
+    gooseServeLease = retainedLease;
+  } else if (externalBackend) {
     let externalCertificateTrust: BackendCertificateTrustRegistration | null = null;
 
     try {
@@ -1214,17 +1579,45 @@ const createChat = async (
         externalCertificateTrust?.release();
         log.error(`External backend check failed: ${externalBackendCheck.failure}`);
         const canDisableExternalBackend = externalBackend.source === 'settings';
+        let hasSavedRemoteHistory = false;
+        try {
+          hasSavedRemoteHistory = fsSync
+            .readdirSync(path.join(app.getPath('userData'), 'remote-session-history'))
+            .some((entry) => entry.endsWith('.json'));
+        } catch {
+          hasSavedRemoteHistory = false;
+        }
         const response = dialog.showMessageBoxSync({
           type: 'error',
           title: 'External Backend Unreachable',
           message: `Could not connect to external backend at ${externalBaseUrl}`,
-          detail: externalBackendCheck.failure ?? undefined,
+          detail: [
+            externalBackendCheck.failure,
+            hasSavedRemoteHistory
+              ? 'A copy of your remote chat history is saved on this device.'
+              : null,
+          ]
+            .filter(Boolean)
+            .join('\n'),
           buttons: canDisableExternalBackend
-            ? ['Disable External Backend & Retry', 'Quit']
+            ? hasSavedRemoteHistory
+              ? ['Open Saved History', 'Disable External Backend & Retry', 'Quit']
+              : ['Disable External Backend & Retry', 'Quit']
             : ['Quit'],
           defaultId: 0,
-          cancelId: canDisableExternalBackend ? 1 : 0,
+          cancelId: canDisableExternalBackend ? (hasSavedRemoteHistory ? 2 : 1) : 0,
         });
+
+        if (canDisableExternalBackend && hasSavedRemoteHistory && response === 0) {
+          return createChat(app, { ...options, remoteArchiveOnly: true });
+        }
+
+        if (canDisableExternalBackend && hasSavedRemoteHistory && response === 1) {
+          updateSettings((s) => {
+            if (s.externalGoosed) s.externalGoosed.enabled = false;
+          });
+          return createChat(app, options);
+        }
 
         if (canDisableExternalBackend && response === 0) {
           updateSettings((s) => {
@@ -1280,71 +1673,32 @@ const createChat = async (
       return;
     }
   } else {
-    const localCertificateTrust = trustBackendCertificate('127.0.0.1', null);
-
-    const loginShellPath = await getLoginShellPath(log);
-
-    let gooseServeResult: Awaited<ReturnType<typeof startGooseServe>>;
-    try {
-      gooseServeResult = await startGooseServe({
-        serverSecret,
-        dir: workingDir,
-        tls: true,
-        env: {
-          GOOSE_PATH_ROOT: appConfig.GOOSE_PATH_ROOT as string | undefined,
-        },
-        loginShellPath,
-        isPackaged: app.isPackaged,
-        resourcesPath: app.isPackaged ? process.resourcesPath : undefined,
-        logger: log,
-        diagnosticsDir: STARTUP_LOGS_DIR,
-        readinessFetch: net.fetch as unknown as typeof globalThis.fetch,
-      });
-      if (!gooseServeResult.certFingerprint) {
-        await gooseServeResult.cleanup();
-        throw new Error(
-          'goose serve started with TLS but did not return a certificate fingerprint'
-        );
-      }
-
-      const localCertFingerprint = normalizeFingerprint(gooseServeResult.certFingerprint);
-      if (
-        localCertificateTrust.trust.fingerprint &&
-        localCertificateTrust.trust.fingerprint !== localCertFingerprint
-      ) {
-        await gooseServeResult.cleanup();
-        throw new Error('goose serve TLS certificate fingerprint did not match readiness probe');
-      }
-      localCertificateTrust.trust.fingerprint = localCertFingerprint;
-    } catch (error) {
-      localCertificateTrust.release();
-      log.error('goose serve failed to start', error);
-      dialog.showMessageBoxSync({
-        type: 'error',
-        title: 'Goose Failed to Start',
-        message: 'The backend server failed to start.',
-        detail: [
-          'Backend: goose serve',
-          'Readiness check: HTTPS GET /status',
-          `Startup error:\n${errorMessage(error)}`,
-        ].join('\n\n'),
-        buttons: ['OK'],
-      });
-      app.quit();
-      return;
-    }
-
-    workingDir = gooseServeResult.workingDir;
-    const cleanupGooseServe = gooseServeResult.cleanup;
-    gooseServeResult.cleanup = async () => {
-      try {
-        await cleanupGooseServe();
-      } finally {
-        localCertificateTrust.release();
-      }
-    };
-    gooseServeLease = gooseServeLeases.create(gooseServeResult, serverSecret);
+    gooseServeLease = await startDesktopHostBackend(workingDir);
     await storageService.confirmStartup();
+  }
+
+  // Local AI Desktop: attach the client-owned PowerShell/file endpoint before the renderer starts.
+  if (
+    externalBackend &&
+    settings.externalGoosed.clientToolHost === 'windows' &&
+    !options.remoteArchiveOnly
+  ) {
+    try {
+      const workspaceRoot = settings.externalGoosed.windowsHostRoot;
+      if (!workspaceRoot) throw new Error('Выберите рабочую папку Windows для инструментов.');
+      let peerAddress: string | undefined;
+      try {
+        peerAddress = new URL(settings.externalGoosed.url).hostname;
+      } catch {
+        peerAddress = undefined;
+      }
+      await ensureWindowsHostTools(workspaceRoot, peerAddress);
+    } catch (error) {
+      if (gooseServeLease && gooseServeLease !== retainedLease) {
+        await gooseServeLeases.cleanupLease(gooseServeLease).catch(() => {});
+      }
+      throw error;
+    }
   }
 
   const cleanupUnregisteredGooseServeLease = async () => {
@@ -1397,6 +1751,11 @@ const createChat = async (
             GOOSE_EXTERNAL_BACKEND: externalBackend !== null,
             GOOSE_EXTERNAL_BACKEND_URL: externalBackend?.url ?? '',
             GOOSE_EXTERNAL_BACKEND_SOURCE: externalBackend?.source ?? '',
+            GOOSE_CLIENT_TOOL_HOST:
+              externalBackend && !options.remoteArchiveOnly
+                ? (settings.externalGoosed.clientToolHost ?? 'ubuntu')
+                : 'ubuntu',
+            GOOSE_REMOTE_ARCHIVE_ONLY: options.remoteArchiveOnly === true,
             REQUEST_DIR: dir,
             GOOSE_VERSION: version,
             recipeDeeplink: recipeDeeplink,
@@ -2054,6 +2413,8 @@ const validSettingKeys: Set<string> = new Set([
   'enableWakelock',
   'enableNotifications',
   'spellcheckEnabled',
+  'torOnlyEnabled',
+  'torSocks5hProxy',
   'externalGoosed',
   'globalShortcut',
   'keyboardShortcuts',
@@ -2078,6 +2439,27 @@ ipcMain.handle('set-setting', (_event, key: SettingKey, value: unknown) => {
 
   if (key === 'memoryMonitoring' && typeof value !== 'boolean')
     throw new Error('Invalid memory monitoring preference');
+  if (key === 'torOnlyEnabled' && typeof value !== 'boolean')
+    throw new Error('Invalid Tor-only preference');
+  if (key === 'torSocks5hProxy') {
+    if (typeof value !== 'string' || value.length > 2048) {
+      throw new Error('Invalid SOCKS5h proxy address');
+    }
+    let proxyUrl: URL;
+    try {
+      proxyUrl = new URL(value);
+    } catch {
+      throw new Error('Invalid SOCKS5h proxy address');
+    }
+    if (
+      proxyUrl.protocol !== 'socks5h:' ||
+      !proxyUrl.hostname ||
+      proxyUrl.username ||
+      proxyUrl.password
+    ) {
+      throw new Error('Invalid SOCKS5h proxy address');
+    }
+  }
   if (key === 'language' && !isValidLanguageSetting(value)) {
     console.error(`Invalid language setting rejected: ${String(value)}`);
     return;
@@ -2101,6 +2483,12 @@ ipcMain.handle('set-setting', (_event, key: SettingKey, value: unknown) => {
   if (key === 'disableAutoDownload') {
     setAutoDownloadDisabled(value as boolean);
   }
+  if (key === 'externalGoosed') {
+    const external = value as Partial<Settings['externalGoosed']> | null;
+    if (!external?.enabled || external.clientToolHost !== 'windows') {
+      void stopWindowsHostTools();
+    }
+  }
 });
 
 ipcMain.handle('get-secret-key', (event) => {
@@ -2119,13 +2507,341 @@ ipcMain.handle('get-acp-url', async (event) => {
   return gooseServeLeases.getAcpUrl(windowId) ?? null;
 });
 
+// Modified for Local AI Desktop: keep durable remote ACP session history on this client.
+const remoteSessionArchiveDir = path.join(app.getPath('userData'), 'remote-session-history');
+const remoteArchiveFile = (sessionId: string): string => {
+  if (!sessionId || sessionId.length > 256) throw new Error('Invalid remote session ID');
+  const archiveId = crypto.createHash('sha256').update(sessionId).digest('hex');
+  return path.join(remoteSessionArchiveDir, `${archiveId}.json`);
+};
+
+interface RemoteSessionArchiveRecord {
+  sessionId: string;
+  session: import('./types/session').Session;
+  messages: import('./types/message').Message[];
+  savedAt: string;
+}
+
+const writeRemoteSessionArchive = (record: RemoteSessionArchiveRecord): void => {
+  if (
+    !record ||
+    typeof record.sessionId !== 'string' ||
+    record.sessionId !== record.session?.id ||
+    !Array.isArray(record.messages)
+  ) {
+    throw new Error('Invalid remote session archive');
+  }
+  const data = JSON.stringify({ ...record, savedAt: new Date().toISOString() });
+  if (Buffer.byteLength(data, 'utf8') > 512 * 1024 * 1024) {
+    throw new Error('Remote session archive exceeds 512 MiB');
+  }
+  fsSync.mkdirSync(remoteSessionArchiveDir, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') {
+    fsSync.chmodSync(remoteSessionArchiveDir, 0o700);
+  }
+  const filePath = remoteArchiveFile(record.sessionId);
+  const tempPath = `${filePath}.${process.pid}.tmp`;
+  fsSync.writeFileSync(tempPath, data, { mode: 0o600 });
+  fsSync.renameSync(tempPath, filePath);
+};
+
+ipcMain.handle('remote-session-archive-save', (event, record: RemoteSessionArchiveRecord) => {
+  requireRegularRendererWindow(event);
+  writeRemoteSessionArchive(record);
+});
+
+ipcMain.on('remote-session-archive-save-sync', (event, record: RemoteSessionArchiveRecord) => {
+  try {
+    const senderWindow = BrowserWindow.fromWebContents(event.sender);
+    if (!senderWindow || windowMap.get(senderWindow.id) !== senderWindow) {
+      throw new Error('This renderer is not authorized to save session history');
+    }
+    writeRemoteSessionArchive(record);
+    event.returnValue = null;
+  } catch (error) {
+    event.returnValue = errorMessage(error);
+  }
+});
+
+ipcMain.handle('remote-session-archive-get', async (event, sessionId: string) => {
+  requireRegularRendererWindow(event);
+  try {
+    const data = await fs.readFile(remoteArchiveFile(sessionId), 'utf8');
+    return JSON.parse(data) as RemoteSessionArchiveRecord;
+  } catch (error) {
+    if ((error as { code?: string }).code === 'ENOENT') return null;
+    throw error;
+  }
+});
+
+ipcMain.handle('remote-session-archive-list', async (event) => {
+  requireRegularRendererWindow(event);
+  try {
+    const files = await fs.readdir(remoteSessionArchiveDir);
+    const records: RemoteSessionArchiveRecord[] = [];
+    for (const file of files) {
+      if (!file.endsWith('.json')) continue;
+      try {
+        const data = await fs.readFile(path.join(remoteSessionArchiveDir, file), 'utf8');
+        const record = JSON.parse(data) as RemoteSessionArchiveRecord;
+        if (record.sessionId === record.session?.id && Array.isArray(record.messages)) {
+          records.push(record);
+        }
+      } catch (error) {
+        log.warn('Skipping unreadable remote session archive', file, error);
+      }
+    }
+    return records;
+  } catch (error) {
+    if ((error as { code?: string }).code === 'ENOENT') return [];
+    throw error;
+  }
+});
+
+ipcMain.handle('remote-session-archive-delete', async (event, sessionId: string) => {
+  requireRegularRendererWindow(event);
+  await fs.rm(remoteArchiveFile(sessionId), { force: true });
+});
+
+ipcMain.handle('lan-share-status', (event) => {
+  requireRegularRendererWindow(event);
+  return getLanShareStatus();
+});
+
+ipcMain.handle('lan-share-start', async (event, workingDir: unknown) => {
+  requireRegularRendererWindow(event);
+  return startLanShareServer(workingDir);
+});
+
+ipcMain.handle('lan-share-stop', async (event) => {
+  requireRegularRendererWindow(event);
+  await stopLanShareServer();
+});
+
+function lanConnectErrorText(error: unknown): string {
+  const detail = errorMessage(error);
+  if (
+    /^Reachable:/i.test(detail) ||
+    /Request aborted|timed? ?out|ERR_CONNECTION|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH/i.test(detail)
+  ) {
+    return 'Не удалось связаться с Ubuntu. Проверьте общую Wi‑Fi сеть и адрес из окна «Раздаю». Если всё верно, проверьте брандмауэр Ubuntu.';
+  }
+  if (/^Secret key:/i.test(detail) || /rejected the secret key/i.test(detail)) {
+    return 'Секретный ключ не подошёл. Скопируйте данные подключения с Ubuntu ещё раз.';
+  }
+  if (/certificate|fingerprint|\bTLS\b|CERT_/i.test(detail)) {
+    return 'Отпечаток сертификата не совпал. Скопируйте данные подключения с Ubuntu ещё раз.';
+  }
+  return detail || 'Не удалось подключиться к Ubuntu.';
+}
+
+ipcMain.handle('lan-connect', async (event, input: unknown) => {
+  requireRegularRendererWindow(event);
+  try {
+    if (!input || typeof input !== 'object') {
+      throw new Error('Заполните данные подключения с Ubuntu.');
+    }
+
+    const candidate = input as Record<string, unknown>;
+    const baseUrl = normalizeAcpHttpBaseUrl(typeof candidate.url === 'string' ? candidate.url : '');
+    const parsedUrl = new URL(baseUrl);
+    if (parsedUrl.protocol !== 'https:') {
+      throw new Error('Для подключения к Ubuntu требуется HTTPS-адрес.');
+    }
+    const serverSecret =
+      typeof candidate.serverSecret === 'string' ? candidate.serverSecret.trim() : '';
+    const certFingerprint =
+      typeof candidate.certFingerprint === 'string' ? candidate.certFingerprint.trim() : '';
+    const clientToolHost =
+      process.platform === 'win32' || candidate.clientToolHost === 'windows' ? 'windows' : 'ubuntu';
+    const windowsHostRoot =
+      typeof candidate.windowsHostRoot === 'string' ? candidate.windowsHostRoot.trim() : '';
+    // Ubuntu's working directory travels inside the copied connection bundle.
+    // Manual entry on Windows uses a harmless POSIX cwd; Windows tools remain
+    // rooted in the locally selected workspace.
+    const workingDir =
+      typeof candidate.workingDir === 'string' && candidate.workingDir.trim()
+        ? candidate.workingDir.trim()
+        : clientToolHost === 'windows'
+          ? '/'
+          : '';
+    if (!serverSecret || !certFingerprint || !workingDir) {
+      throw new Error('Заполните адрес, секретный ключ и отпечаток из окна «Раздаю».');
+    }
+
+    const normalizedFingerprint = normalizeFingerprint(certFingerprint);
+    const certificateTrust = trustBackendCertificate(parsedUrl.hostname, normalizedFingerprint);
+    let connection: Awaited<ReturnType<typeof connectRemoteBackend>>;
+    try {
+      connection = await connectRemoteBackend({
+        baseUrl,
+        serverSecret,
+        pinnedHostname: parsedUrl.hostname,
+      });
+    } finally {
+      certificateTrust.release();
+    }
+    if (!connection.ok) {
+      throw new Error(connection.failure ?? 'Не удалось подключиться к Ubuntu.');
+    }
+
+    if (clientToolHost === 'windows') {
+      if (process.platform !== 'win32') {
+        throw new Error('Windows-клиент можно использовать только в приложении на ноутбуке.');
+      }
+      if (!windowsHostRoot || !path.isAbsolute(windowsHostRoot)) {
+        throw new Error('Выберите папку проекта на ноутбуке с Windows.');
+      }
+      await ensureWindowsHostTools(windowsHostRoot, parsedUrl.hostname);
+    } else {
+      await stopWindowsHostTools();
+    }
+
+    updateSettings((settings) => {
+      settings.externalGoosed = {
+        enabled: true,
+        url: baseUrl,
+        secret: serverSecret,
+        certFingerprint: normalizedFingerprint,
+        workingDir,
+        clientToolHost,
+        windowsHostRoot: clientToolHost === 'windows' ? windowsHostRoot : undefined,
+      };
+    });
+
+    const remoteWindow = await createChat(app, { dir: workingDir });
+    if (remoteWindow) revealWindow(remoteWindow);
+    if (!remoteWindow) throw new Error('Ubuntu ответила, но окно удалённой сессии не открылось.');
+    return { connected: true };
+  } catch (error) {
+    log.warn('LAN client connection failed', formatErrorForLogging(error));
+    return { connected: false, error: lanConnectErrorText(error) };
+  }
+});
+
+ipcMain.handle('windows-host-tools-config', async (event) => {
+  requireRegularRendererWindow(event);
+  const external = getSettings().externalGoosed;
+  if (
+    process.platform !== 'win32' ||
+    !external.enabled ||
+    external.clientToolHost !== 'windows' ||
+    !external.windowsHostRoot
+  ) {
+    return null;
+  }
+  return (await ensureWindowsHostTools(external.windowsHostRoot)).serverConfig;
+});
+
+// Modified for Local AI Desktop: normalize legacy profile IDs at this IPC boundary.
+// Goose Secure profile selection is a fixed-ID request to the guest-local
+// VSOCK forwarder. It cannot name host files, processes, commands, or ports.
+ipcMain.handle('goose-secure-profile-switch', async (event, requestedProfile: unknown) => {
+  requireRegularRendererWindow(event);
+  const canonicalProfile = canonicalGooseSecureModelProfileId(requestedProfile);
+  if (!canonicalProfile) {
+    throw new Error('Unknown fixed Goose Secure model profile');
+  }
+
+  // Profile changes use the existing inference-only method. The selected ID
+  // is allowlisted by both this process and the host proxy; a one-token probe
+  // makes the picker wait until the new server has loaded and answered.
+  const requestBody = Buffer.from(
+    JSON.stringify({
+      model: canonicalProfile,
+      messages: [{ role: 'user', content: 'Reply with OK.' }],
+      max_tokens: 1,
+      temperature: 0,
+      stream: false,
+    }),
+    'utf8'
+  );
+  return await new Promise<{
+    profile: string;
+    status: 'ready';
+    changed: boolean;
+  }>((resolve, reject) => {
+    const request = httpRequest(
+      {
+        host: '127.0.0.1',
+        family: 4,
+        port: 45385,
+        path: '/v1/chat/completions',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': requestBody.length,
+          Connection: 'close',
+        },
+      },
+      (incoming) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        incoming.on('data', (chunk: Buffer | string) => {
+          const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          size += bytes.length;
+          if (size > 64 * 1024) {
+            request.destroy(new Error('Goose Secure profile response exceeded its size limit'));
+            return;
+          }
+          chunks.push(bytes);
+        });
+        incoming.on('end', () => {
+          let payload: unknown;
+          try {
+            payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          } catch {
+            reject(new Error('Goose Secure profile service returned invalid JSON'));
+            return;
+          }
+          const profileHeader = incoming.headers['x-goose-secure-profile'];
+          const choices =
+            typeof payload === 'object' &&
+            payload !== null &&
+            'choices' in payload &&
+            Array.isArray(payload.choices)
+              ? payload.choices
+              : null;
+          if (
+            incoming.statusCode !== 200 ||
+            profileHeader !== canonicalProfile ||
+            !choices ||
+            choices.length === 0
+          ) {
+            const message =
+              typeof payload === 'object' &&
+              payload !== null &&
+              'error' in payload &&
+              typeof payload.error === 'string'
+                ? payload.error
+                : 'Goose Secure could not load the selected model profile';
+            reject(new Error(message));
+            return;
+          }
+          resolve({
+            profile: canonicalProfile,
+            status: 'ready',
+            changed: incoming.headers['x-goose-secure-switched'] === 'true',
+          });
+        });
+        incoming.on('error', reject);
+      }
+    );
+    request.setTimeout(20 * 60 * 1000, () => {
+      request.destroy(new Error('Goose Secure model loading timed out'));
+    });
+    request.on('error', reject);
+    request.end(requestBody);
+  });
+});
+
 // Modified for Local AI Desktop: Live Browser runtime IPC.
 // The renderer receives the loopback endpoint + bearer token and talks to the
 // runtime's control/SSE API directly. The Goose agent uses the same runtime
 // through its MCP streamable-HTTP extension (registered in the renderer).
-ipcMain.handle('live-browser:start', async () => {
+ipcMain.handle('live-browser:start', async (_event, options?: { userInitiated?: boolean }) => {
   try {
-    const endpoint = await liveBrowserRuntime.start();
+    const endpoint = await liveBrowserRuntime.start(options?.userInitiated === true);
     return { ok: true, endpoint };
   } catch (error) {
     return { ok: false, error: errorMessage(error) };
@@ -2716,30 +3432,6 @@ async function appMain() {
     app.dock?.hide();
   }
 
-  const { dirPath } = parseArgs();
-
-  if (!openUrlHandledLaunch) {
-    await createNewWindow(app, dirPath);
-  } else {
-    log.info('[Main] Skipping window creation in appMain - open-url already handled launch');
-  }
-
-  // Setup auto-updater AFTER window is created and displayed (with delay to avoid blocking)
-  setTimeout(() => {
-    if (shouldSetupUpdater()) {
-      log.info('Setting up auto-updater after window creation...');
-      try {
-        const settings = getSettings();
-        if (settings.disableAutoDownload) {
-          setAutoDownloadDisabled(true);
-        }
-        setupAutoUpdater();
-      } catch (error) {
-        log.error('Error setting up auto-updater:', error);
-      }
-    }
-  }, 2000);
-
   if (process.platform === 'darwin') {
     const dockMenu = Menu.buildFromTemplate([
       {
@@ -2752,11 +3444,25 @@ async function appMain() {
     app.dock?.setMenu(dockMenu);
   }
 
-  const menu = Menu.getApplicationMenu();
+  // Electron shows an implicit default menu on Linux/Windows, but
+  // Menu.getApplicationMenu() still returns null until an app menu is set.
+  // Build the same role-based menus explicitly so Local AI Desktop can add its
+  // own Connect item instead of silently leaving Electron's implicit menu in place.
+  let menu = Menu.getApplicationMenu();
+  if (!menu) {
+    menu = Menu.buildFromTemplate([
+      ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+      { role: 'fileMenu' },
+      { role: 'editMenu' },
+      { role: 'viewMenu' },
+      { role: 'windowMenu' },
+      { role: 'help', submenu: [] },
+    ]);
+  }
 
   const shortcuts = getKeyboardShortcuts(settings);
 
-  const appMenu = menu?.items.find((item) => item.label === 'Goose');
+  const appMenu = menu?.items.find((item) => item.label === 'Goose' || item.role === 'appMenu');
   if (appMenu?.submenu) {
     appMenu.submenu.insert(1, new MenuItem({ type: 'separator' }));
     if (shortcuts.settings) {
@@ -2916,11 +3622,21 @@ async function appMain() {
       });
 
       const helpMenuIndex = menu.items.findIndex((item) => item.label === 'Help');
-      if (helpMenuIndex >= 0) {
-        menu.items.splice(helpMenuIndex, 0, windowMenu);
-      } else {
-        menu.items.push(windowMenu);
-      }
+      menu.insert(helpMenuIndex >= 0 ? helpMenuIndex : menu.items.length, windowMenu);
+    }
+
+    if (!menu.items.some((item) => item.label === 'Connect')) {
+      const windowMenuIndex = menu.items.indexOf(windowMenu);
+      menu.insert(
+        windowMenuIndex + 1,
+        new MenuItem({
+          label: menuT('Connect'),
+          click() {
+            const targetWindow = BrowserWindow.getFocusedWindow() ?? getRegularWindows()[0];
+            targetWindow?.webContents.send('open-connect-dialog');
+          },
+        })
+      );
     }
 
     if (windowMenu.submenu) {
@@ -3019,6 +3735,31 @@ async function appMain() {
     translateMenuLabels(menu.items);
     Menu.setApplicationMenu(menu);
   }
+
+  // Install the explicit app menu before creating the first BrowserWindow.
+  // Otherwise Linux/Windows can keep showing Electron's implicit default menu.
+  const { dirPath } = parseArgs();
+  if (!openUrlHandledLaunch) {
+    await createNewWindow(app, dirPath);
+  } else {
+    log.info('[Main] Skipping window creation in appMain - open-url already handled launch');
+  }
+
+  // Setup auto-updater AFTER window is created and displayed (with delay to avoid blocking)
+  setTimeout(() => {
+    if (shouldSetupUpdater()) {
+      log.info('Setting up auto-updater after window creation...');
+      try {
+        const settings = getSettings();
+        if (settings.disableAutoDownload) {
+          setAutoDownloadDisabled(true);
+        }
+        setupAutoUpdater();
+      } catch (error) {
+        log.error('Error setting up auto-updater:', error);
+      }
+    }
+  }, 2000);
 
   app.on('activate', () => {
     const windows = getRegularWindows();
@@ -3345,6 +4086,8 @@ app.on('will-quit', async () => {
     log.info(`App quitting, cleaning up ${gooseServeLeaseCount} backend lease(s)`);
     await gooseServeLeases.cleanupAll();
   }
+  await stopWindowsHostTools();
+  await stopLanShareServer();
 
   for (const [windowId, blockerId] of windowPowerSaveBlockers.entries()) {
     try {
