@@ -27,6 +27,14 @@ The package contains Electron, the Goose backend, the bundled Node/Playwright Li
 - Sidebar actions for deleting saved chats and project groups while keeping project files.
 - Ubuntu x64 packaging and Local AI Desktop launcher integration.
 
+## Legacy screenshots
+
+These screenshots show the original Local AI Desktop interface from the v0.3 series. See the [v0.3.0 gallery](docs/releases/v0.3.0.md#browser-workspace) and the release notes for [v0.3.1](docs/releases/v0.3.1.md) and [v0.3.2.0](docs/releases/v0.3.2.0.md).
+
+![Browser Workspace with a local web project beside Chat](docs/img/releases/v0.3.0/browser1.png)
+
+![Chat reading a long text document](docs/img/releases/v0.3.0/book.png)
+
 Read the [v0.4.1 release notes](docs/releases/v0.4.1.md), [changelog](CHANGELOG.md), and [upstream notices](THIRD_PARTY_NOTICES.md). Local AI Desktop is independently maintained and is not affiliated with or endorsed by the Goose maintainers. Goose source is licensed under Apache-2.0; see [`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), and [`PROJECT_UPSTREAM.md`](PROJECT_UPSTREAM.md).
 
 Product source, issues, and releases: <https://github.com/Kushch-Yaroslav/local-ai-desktop>
