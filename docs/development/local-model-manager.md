@@ -41,6 +41,27 @@ ldd /media/yaroslav/DATA/llama.cpp/build-cuda/bin/llama-server
 ldd /media/yaroslav/DATA/GUI-DEVELOP/local-ai-desktop/runtime/llama/llama-server
 ```
 
+## Long-context compaction
+
+The agent loop uses both `GOOSE_AUTO_COMPACT_THRESHOLD` and the absolute
+`GOOSE_AUTO_COMPACT_TOKEN_LIMIT` (225,000 tokens by default). Compaction starts
+when the token count exceeds the smaller of the two effective limits. For
+large local profiles, including STRATA 512K Q8, set the token ceiling high
+enough to let the percentage control the trigger.
+
+In Settings → Agent Loop → Context compaction, set the threshold to 90% and
+the token limit to 1,048,576. The equivalent entries in the active Goose
+configuration (`$GOOSE_PATH_ROOT/config/config.yaml`) are:
+
+```yaml
+GOOSE_AUTO_COMPACT_THRESHOLD: 0.9
+GOOSE_AUTO_COMPACT_TOKEN_LIMIT: 1048576
+```
+
+For a profile with 524,288 tokens, the resulting trigger is 471,860 tokens.
+The settings apply across providers. Installations that use cloud models may
+prefer a lower absolute ceiling to control long-context costs.
+
 ## Profiles and lifecycle
 
 - Multiple profiles: Add, Edit, Duplicate, Delete with a Goose dialog confirmation,
