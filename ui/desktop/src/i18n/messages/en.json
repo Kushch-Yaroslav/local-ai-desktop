@@ -6487,5 +6487,158 @@
   },
   "settings.torOnly.title": {
     "defaultMessage": "Tor-only"
+  },
+  "knowledgeGraph.title": {
+    "defaultMessage": "Knowledge graphs"
+  },
+  "knowledgeGraph.library": {
+    "defaultMessage": "Library"
+  },
+  "knowledgeGraph.new": {
+    "defaultMessage": "New graph"
+  },
+  "knowledgeGraph.create": {
+    "defaultMessage": "Create and attach"
+  },
+  "knowledgeGraph.name": {
+    "defaultMessage": "Graph name"
+  },
+  "knowledgeGraph.attach": {
+    "defaultMessage": "Attach to chat"
+  },
+  "knowledgeGraph.detach": {
+    "defaultMessage": "Detach"
+  },
+  "knowledgeGraph.active": {
+    "defaultMessage": "Attached to this chat"
+  },
+  "knowledgeGraph.delete": {
+    "defaultMessage": "Delete graph"
+  },
+  "knowledgeGraph.confirm": {
+    "defaultMessage": "Delete “{name}” permanently? It will disappear from all chats. Messages will be kept."
+  },
+  "knowledgeGraph.cancel": {
+    "defaultMessage": "Cancel"
+  },
+  "knowledgeGraph.empty": {
+    "defaultMessage": "Keep a trail of your research"
+  },
+  "knowledgeGraph.manual": {
+    "defaultMessage": "Only you can add notes. The model can read an attached graph. Enable automatic writing to resume tracking."
+  },
+  "knowledgeGraph.automatic": {
+    "defaultMessage": "Auto-save in this chat"
+  },
+  "knowledgeGraph.gestures": {
+    "defaultMessage": "Scroll to zoom · Drag the background to pan"
+  },
+  "knowledgeGraph.conclusion": {
+    "defaultMessage": "Conclusion"
+  },
+  "knowledgeGraph.hint": {
+    "defaultMessage": "For multi-step work, the app saves the goal, tool milestones and a short excerpt of the answer. Graphs survive chat deletion and can be shared with other chats."
+  },
+  "knowledgeGraph.noNodes": {
+    "defaultMessage": "No notes yet. Add a goal or ask the model to investigate."
+  },
+  "knowledgeGraph.goal": {
+    "defaultMessage": "Goal"
+  },
+  "knowledgeGraph.plan": {
+    "defaultMessage": "Plan"
+  },
+  "knowledgeGraph.intention": {
+    "defaultMessage": "Intention"
+  },
+  "knowledgeGraph.fact": {
+    "defaultMessage": "Fact"
+  },
+  "knowledgeGraph.failure": {
+    "defaultMessage": "Failure"
+  },
+  "knowledgeGraph.nodes": {
+    "defaultMessage": "Nodes"
+  },
+  "knowledgeGraph.chats": {
+    "defaultMessage": "Chats"
+  },
+  "knowledgeGraph.search": {
+    "defaultMessage": "Find a note"
+  },
+  "knowledgeGraph.zoomIn": {
+    "defaultMessage": "Zoom in"
+  },
+  "knowledgeGraph.zoomOut": {
+    "defaultMessage": "Zoom out"
+  },
+  "knowledgeGraph.fit": {
+    "defaultMessage": "Fit graph"
+  },
+  "knowledgeGraph.add": {
+    "defaultMessage": "Add note"
+  },
+  "knowledgeGraph.save": {
+    "defaultMessage": "Save"
+  },
+  "knowledgeGraph.note": {
+    "defaultMessage": "Note text"
+  },
+  "knowledgeGraph.type": {
+    "defaultMessage": "Note type"
+  },
+  "knowledgeGraph.from": {
+    "defaultMessage": "Follows"
+  },
+  "knowledgeGraph.to": {
+    "defaultMessage": "Leads to"
+  },
+  "knowledgeGraph.root": {
+    "defaultMessage": "Independent node"
+  },
+  "knowledgeGraph.error": {
+    "defaultMessage": "Could not update the graph. Check your connection and backend version."
+  },
+  "knowledgeGraph.retry": {
+    "defaultMessage": "Retry"
+  },
+  "knowledgeGraph.close": {
+    "defaultMessage": "Close details"
+  },
+  "knowledgeGraph.latest": {
+    "defaultMessage": "Latest note"
+  },
+  "knowledgeGraph.loading": {
+    "defaultMessage": "Loading graphs…"
+  },
+  "knowledgeGraph.next": {
+    "defaultMessage": "Next match"
+  },
+  "knowledgeGraph.preview": {
+    "defaultMessage": "Preview only. Attach to share this graph with the model."
+  },
+  "sessionSettings.effortSelected": {
+    "defaultMessage": "Reasoning effort · {level}"
+  },
+  "sessionSettings.thinkingEnabled": {
+    "defaultMessage": "Thinking enabled"
+  },
+  "sessionSettings.thinkingDisabled": {
+    "defaultMessage": "Thinking disabled"
+  },
+  "sessionSettings.thinkingDraft": {
+    "defaultMessage": "Selected for the first request in the new chat."
+  },
+  "sessionSettings.thinkingNext": {
+    "defaultMessage": "Saved for the next model request."
+  },
+  "sessionSettings.thinkingBusy": {
+    "defaultMessage": "The current generation is unchanged. The next model call will use this setting."
+  },
+  "sessionSettings.thinkingHint": {
+    "defaultMessage": "Changes apply on the next model call, including after a tool runs."
+  },
+  "sessionSettings.thinkingError": {
+    "defaultMessage": "The server did not confirm the change. Check the current selection."
   }
 }

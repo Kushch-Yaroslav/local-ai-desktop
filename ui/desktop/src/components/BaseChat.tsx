@@ -2,6 +2,9 @@
 // Modified for Local AI Desktop: expose managed-runtime memory state in chat.
 import { AppEvents } from '../constants/events';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// Modified for Local AI Desktop: open the local knowledge graph library.
+import { KnowledgeGraph } from './knowledgeGraph/KnowledgeGraph';
+import { isExternalBackendWindow, isRemoteArchiveOnlyWindow } from '../remoteSessionArchive';
 import { Globe } from 'lucide-react';
 import { defineMessages, useIntl } from '../i18n';
 import { LiveBrowserPanel } from './liveBrowser/LiveBrowserPanel';
@@ -544,7 +547,10 @@ export default function BaseChat({
         <MemoryMonitor />
       </div>
       {!isSubagentSession && (
-        <div className="absolute right-3 top-3 z-[100]">
+        <div className="absolute right-3 top-8 z-[100] flex gap-1">
+          {isActiveSession && sessionLoaded && !isExternalBackendWindow() && !isRemoteArchiveOnlyWindow() && (
+            <KnowledgeGraph key={sessionId} sessionId={sessionId} idle={chatState === ChatState.Idle} />
+          )}
           <Button
             variant={browserMode !== 'chatOnly' ? 'secondary' : 'ghost'}
             size="sm"

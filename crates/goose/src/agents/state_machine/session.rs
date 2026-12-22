@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: preserve template-specific reasoning levels.
 use anyhow::Result;
 use async_trait::async_trait;
 
@@ -28,6 +29,22 @@ impl MachineSession for Session {
     }
     fn conversation(&self) -> Option<&Conversation> {
         self.conversation.as_ref()
+    }
+    fn template_effort(&self) -> Option<String> {
+        let config = self.model_config.as_ref()?;
+        if config.model_name != "local-gguf"
+            || self
+                .conversation
+                .as_ref()
+                .and_then(current_turn_effort)
+                .is_some()
+        {
+            return None;
+        }
+        // The generic enum aliases xhigh to max and has no minimal variant.
+        config
+            .request_param::<String>("thinking_effort")
+            .filter(|v| matches!(v.as_str(), "minimal" | "xhigh"))
     }
     fn thinking_effort(&self) -> Option<goose_providers::thinking::ThinkingEffort> {
         self.conversation
@@ -359,6 +376,23 @@ pub(crate) async fn run(
         usage: Default::default(),
     };
     let session = machine.run(&runtime, session_id, emit).await?;
+    // Modified for Local AI Desktop: keep the visible outcome alongside research evidence.
+    if session.goose_mode != crate::config::GooseMode::Chat
+        && crate::session::EnabledExtensionsState::from_extension_data(&session.extension_data)
+            .is_some_and(|state| state.extensions.iter().any(|e| e.name() == "knowledge"))
+    {
+        if let Some(turn) = session
+            .conversation()
+            .and_then(|c| goose_agent::operation::messages_since_kickoff(c).ok())
+        {
+            if let Err(e) =
+                crate::session::knowledge_graph::finish(runtime.session_manager, session_id, turn)
+                    .await
+            {
+                tracing::warn!("Could not save graph conclusion: {e}");
+            }
+        }
+    }
     let turn_usage = runtime.usage.into_inner().unwrap();
     let last_assistant_text = session
         .conversation()

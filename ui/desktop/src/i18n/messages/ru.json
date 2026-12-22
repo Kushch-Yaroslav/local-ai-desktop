@@ -4704,7 +4704,7 @@
     "defaultMessage": "Проверка готовности runtime"
   },
   "sessionSettings.high": {
-    "defaultMessage": "Высокий"
+    "defaultMessage": "High"
   },
   "sessionSettings.kvCache": {
     "defaultMessage": "Точность контекста (KV)"
@@ -4716,19 +4716,19 @@
     "defaultMessage": "Восстановлена исходная загруженная конфигурация."
   },
   "sessionSettings.low": {
-    "defaultMessage": "Низкий"
+    "defaultMessage": "Low"
   },
   "sessionSettings.manual": {
     "defaultMessage": "Ручной"
   },
   "sessionSettings.max": {
-    "defaultMessage": "Максимальный"
+    "defaultMessage": "Max"
   },
   "sessionSettings.measurementStage": {
     "defaultMessage": "Измерение памяти"
   },
   "sessionSettings.medium": {
-    "defaultMessage": "Средний"
+    "defaultMessage": "Medium"
   },
   "sessionSettings.mixedKv": {
     "defaultMessage": "Смешанная / расширенная"
@@ -6474,7 +6474,7 @@
     "defaultMessage": "Модель выгружена"
   },
   "sessionSettings.minimal": {
-    "defaultMessage": "Минимальный"
+    "defaultMessage": "Minimal"
   },
   "settings.torOnly.description": {
     "defaultMessage": "Направлять запросы к API провайдеров моделей из новых чатов через SOCKS5h-прокси."
@@ -6487,5 +6487,158 @@
   },
   "settings.torOnly.title": {
     "defaultMessage": "Tor-only"
+  },
+  "knowledgeGraph.title": {
+    "defaultMessage": "Графы знаний"
+  },
+  "knowledgeGraph.library": {
+    "defaultMessage": "Библиотека"
+  },
+  "knowledgeGraph.new": {
+    "defaultMessage": "Новый граф"
+  },
+  "knowledgeGraph.create": {
+    "defaultMessage": "Создать и подключить"
+  },
+  "knowledgeGraph.name": {
+    "defaultMessage": "Название графа"
+  },
+  "knowledgeGraph.attach": {
+    "defaultMessage": "Подключить к чату"
+  },
+  "knowledgeGraph.detach": {
+    "defaultMessage": "Отключить"
+  },
+  "knowledgeGraph.active": {
+    "defaultMessage": "Подключён к этому чату"
+  },
+  "knowledgeGraph.delete": {
+    "defaultMessage": "Удалить граф"
+  },
+  "knowledgeGraph.confirm": {
+    "defaultMessage": "Удалить граф «{name}» навсегда? Он исчезнет из всех чатов. Сообщения сохранятся."
+  },
+  "knowledgeGraph.cancel": {
+    "defaultMessage": "Отмена"
+  },
+  "knowledgeGraph.empty": {
+    "defaultMessage": "Сохраните ход исследования"
+  },
+  "knowledgeGraph.manual": {
+    "defaultMessage": "Записи добавляете только вы. Модель может читать подключённый граф. Включите автозапись, чтобы возобновить ведение графа."
+  },
+  "knowledgeGraph.automatic": {
+    "defaultMessage": "Автозапись в чате"
+  },
+  "knowledgeGraph.gestures": {
+    "defaultMessage": "Колесо — масштаб · Зажмите ЛКМ на фоне для перемещения"
+  },
+  "knowledgeGraph.conclusion": {
+    "defaultMessage": "Вывод"
+  },
+  "knowledgeGraph.hint": {
+    "defaultMessage": "В многошаговых задачах приложение сохраняет цель, результаты проверок и короткий фрагмент ответа. Граф можно подключить к другому чату. Удаление чата сохраняет граф."
+  },
+  "knowledgeGraph.noNodes": {
+    "defaultMessage": "Записей пока нет. Добавьте цель или попросите модель провести исследование."
+  },
+  "knowledgeGraph.goal": {
+    "defaultMessage": "Цель"
+  },
+  "knowledgeGraph.plan": {
+    "defaultMessage": "План"
+  },
+  "knowledgeGraph.intention": {
+    "defaultMessage": "Намерение"
+  },
+  "knowledgeGraph.fact": {
+    "defaultMessage": "Факт"
+  },
+  "knowledgeGraph.failure": {
+    "defaultMessage": "Неудача"
+  },
+  "knowledgeGraph.nodes": {
+    "defaultMessage": "Узлы"
+  },
+  "knowledgeGraph.chats": {
+    "defaultMessage": "Чаты"
+  },
+  "knowledgeGraph.search": {
+    "defaultMessage": "Найти запись"
+  },
+  "knowledgeGraph.zoomIn": {
+    "defaultMessage": "Приблизить"
+  },
+  "knowledgeGraph.zoomOut": {
+    "defaultMessage": "Отдалить"
+  },
+  "knowledgeGraph.fit": {
+    "defaultMessage": "Вписать граф"
+  },
+  "knowledgeGraph.add": {
+    "defaultMessage": "Добавить запись"
+  },
+  "knowledgeGraph.save": {
+    "defaultMessage": "Сохранить"
+  },
+  "knowledgeGraph.note": {
+    "defaultMessage": "Текст записи"
+  },
+  "knowledgeGraph.type": {
+    "defaultMessage": "Тип записи"
+  },
+  "knowledgeGraph.from": {
+    "defaultMessage": "Продолжает"
+  },
+  "knowledgeGraph.to": {
+    "defaultMessage": "Ведёт к"
+  },
+  "knowledgeGraph.root": {
+    "defaultMessage": "Отдельный узел"
+  },
+  "knowledgeGraph.error": {
+    "defaultMessage": "Не удалось обновить граф. Проверьте соединение и версию сервера."
+  },
+  "knowledgeGraph.retry": {
+    "defaultMessage": "Повторить"
+  },
+  "knowledgeGraph.close": {
+    "defaultMessage": "Закрыть подробности"
+  },
+  "knowledgeGraph.latest": {
+    "defaultMessage": "Последняя запись"
+  },
+  "knowledgeGraph.loading": {
+    "defaultMessage": "Загрузка графов…"
+  },
+  "knowledgeGraph.next": {
+    "defaultMessage": "Следующее совпадение"
+  },
+  "knowledgeGraph.preview": {
+    "defaultMessage": "Предпросмотр. Подключите граф, чтобы модель могла с ним работать."
+  },
+  "sessionSettings.effortSelected": {
+    "defaultMessage": "Уровень рассуждения · {level}"
+  },
+  "sessionSettings.thinkingEnabled": {
+    "defaultMessage": "Размышления включены"
+  },
+  "sessionSettings.thinkingDisabled": {
+    "defaultMessage": "Размышления выключены"
+  },
+  "sessionSettings.thinkingDraft": {
+    "defaultMessage": "Выбрано для первого запроса в новом чате."
+  },
+  "sessionSettings.thinkingNext": {
+    "defaultMessage": "Сохранено для следующего запроса к модели."
+  },
+  "sessionSettings.thinkingBusy": {
+    "defaultMessage": "Текущая генерация не изменится. Настройка вступит в силу при следующем вызове модели."
+  },
+  "sessionSettings.thinkingHint": {
+    "defaultMessage": "Изменения действуют со следующего вызова модели, в том числе после работы инструмента."
+  },
+  "sessionSettings.thinkingError": {
+    "defaultMessage": "Сервер не подтвердил изменение. Проверьте выбранное значение."
   }
 }

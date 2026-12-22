@@ -355,6 +355,7 @@ async function loadAcpSession(sessionId: string): Promise<AcpLoadSessionResult> 
   const response = await client.connection.agent.request(methods.agent.session.load, {
     sessionId,
     cwd: initialSessionInfo.cwd,
+    ...(!isExternalBackendWindow() && { _meta: { knowledgeGraph: 'local' } }),
     mcpServers,
   });
   rememberSessionConfiguration(sessionId, response, modeRevision);
@@ -400,6 +401,8 @@ export async function acpNewSession(
   gooseExtensions = windowsHostTools ? [] : await prepareHostBrowserBinding(gooseExtensions);
   const client = await getAcpClient();
   const meta: Record<string, unknown> = { client: 'goose-desktop' };
+  // Modified for Local AI Desktop: keep durable graphs off temporary LAN servers.
+  if (!isExternalBackendWindow()) meta.knowledgeGraph = 'local';
   if (windowsHostTools) meta.windowsHostTools = true;
   if (gooseExtensions !== undefined) {
     meta.enabledExtensions = gooseExtensions;

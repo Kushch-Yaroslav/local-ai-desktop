@@ -46,3 +46,11 @@ describe('context choice presentation', () => {
     ).toBe('saved');
   });
 });
+
+it('offers 512K and 1024K only within the model context limit', () => {
+  const presets = (limit: number) => contextChoices(limit, [], [], 'q8_0').map(c => c.tokens);
+  expect(presets(1048576)).toContain(1048576);
+  expect(presets(1048576)).toContain(524288);
+  expect(presets(524288)).not.toContain(1048576);
+  expect(presets(262144)).not.toContain(524288);
+});

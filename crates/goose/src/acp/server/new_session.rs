@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session knowledge graphs.
 use crate::acp::custom_requests::GooseExtension;
 use crate::acp::server::{meta_string, validate_absolute_cwd, ResultExt};
 use crate::agents::ExtensionLoadResult;
@@ -157,8 +158,12 @@ impl AcpConnection {
         recipe: Option<(Recipe, PathBuf)>,
         meta: NewSessionMetaFields,
     ) -> Result<NewSessionResponse, agent_client_protocol::Error> {
+        let graph = meta_string(args.meta.as_ref(), "knowledgeGraph")?.as_deref() == Some("local");
         self.configure_new_session(cx, config, session, args, recipe, meta)
             .await?;
+        if graph {
+            self.enable_desktop_graph(&session.id).await?;
+        }
 
         let reloaded_session = self.reload_session(&session.id).await?;
         let extension_results = self.activate_acp_session(cx, &reloaded_session).await?;

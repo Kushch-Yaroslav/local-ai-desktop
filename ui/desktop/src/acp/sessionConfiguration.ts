@@ -80,3 +80,11 @@ const subscribe = (listener: () => void) => {
 export function useSessionConfiguration(id: string) {
   return useSyncExternalStore(subscribe, () => configurations.get(id));
 }
+
+// Modified for Local AI Desktop: respect the actual value returned by ACP.
+export function confirmSessionEffort(id: string, response: unknown, requested: ThinkingEffort) {
+  rememberSessionConfiguration(id, response);
+  const options = (response as {configOptions?: {id:string;currentValue?:string}[]} | undefined)?.configOptions;
+  const reported = options?.find(option => option.id === 'thinking_effort')?.currentValue;
+  if (reported !== requested) throw new Error('The provider did not confirm the requested reasoning effort.');
+}

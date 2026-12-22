@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.3 — 2026-12-22
+
+- Persistent, shared knowledge graphs with automatic research checkpoints, six note types, and interactive graph navigation.
+- Confirmed model-specific reasoning controls and 512K/1024K context presets for compatible llama.cpp profiles.
+
+See the [v0.4.3 notes](docs/releases/v0.4.3.md).
+
 ## v0.4.2 — 2026-12-09
 
 - Added STRATA as a managed local engine with model-profile import, session context and KV precision controls, and configurable context up to 1024K for compatible models.

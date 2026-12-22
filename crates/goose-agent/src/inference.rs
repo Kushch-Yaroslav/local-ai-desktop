@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: preserve template-specific reasoning levels.
 //! Provider inference operation for the unrolled agent loop.
 // Modified for Local AI Desktop: close unadvertised tool calls before surfacing a provider streaming failure.
 
@@ -29,6 +30,8 @@ pub struct PreparedInferenceRequest {
     pub system_prompt: String,
     pub tools: Vec<rmcp::model::Tool>,
     pub additional_messages: Vec<Message>,
+    /// Modified for Local AI Desktop: fresh context excluded from stored history.
+    pub transient_context: Option<Message>,
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), async_trait)]
@@ -66,6 +69,7 @@ impl<S: MaybeSync> InferenceRequestPreparer<S> for IdentityInferenceRequestPrepa
                 .join("\n\n"),
             tools: input.tools,
             additional_messages: Vec::new(),
+            transient_context: None,
         })
     }
 }
@@ -537,10 +541,16 @@ impl<S: MachineSession, E: InferenceEffect> Inference<S, E> for InferenceRunner<
         let mut operation_logs = pending_operation_logs(messages);
         let mut messages_for_provider = messages_for_provider(conversation, messages, false);
 
-        let model_config = session
-            .thinking_effort()
-            .map(|effort| self.model_config.clone().with_thinking_effort(effort))
-            .unwrap_or_else(|| self.model_config.clone());
+        let mut model_config = self.model_config.clone();
+        if let Some(raw) = session.template_effort() {
+            model_config =
+                model_config.with_merged_request_params(std::collections::HashMap::from([(
+                    "thinking_effort".to_string(),
+                    serde_json::Value::String(raw),
+                )]));
+        } else if let Some(effort) = session.thinking_effort() {
+            model_config = model_config.with_thinking_effort(effort);
+        }
         let span = inference_span(self.provider.as_ref(), &model_config);
 
         async {
@@ -548,6 +558,7 @@ impl<S: MachineSession, E: InferenceEffect> Inference<S, E> for InferenceRunner<
                 system_prompt,
                 tools,
                 additional_messages,
+                transient_context,
             } = self
                 .request_preparer
                 .prepare(session, conversation, input)
@@ -556,6 +567,7 @@ impl<S: MachineSession, E: InferenceEffect> Inference<S, E> for InferenceRunner<
             for message in &additional_messages {
                 messages_for_provider.push(message.clone());
             }
+            messages_for_provider.extend(transient_context);
             self.output().additional_messages = additional_messages;
 
             let provider_name = self.provider.get_name();

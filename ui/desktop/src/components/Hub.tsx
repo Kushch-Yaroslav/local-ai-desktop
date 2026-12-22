@@ -1,3 +1,6 @@
+// Modified for Local AI Desktop: choose shared knowledge before the first message.
+import { KnowledgeGraph, attachGraph } from './knowledgeGraph/KnowledgeGraph';
+import { isExternalBackendWindow, isRemoteArchiveOnlyWindow } from '../remoteSessionArchive';
 import { acpChatSessionActions } from '../acp/chatSessionStore';
 import { browserHubId } from './liveBrowser/hubSession';
 import { consumePendingSelection, setPendingSelection } from './liveBrowser/pendingContext';
@@ -81,6 +84,7 @@ export default function Hub({
   liveVoice: LiveVoiceController;
 }) {
   const intl = useIntl();
+  const [graphId, setGraphId] = useState<number>();
   const hubId = useMemo(() => browserHubId(), []);
   const { state } = useLocation();
   const initialWorkingDir = (state as { workingDir?: string } | null)?.workingDir;
@@ -217,6 +221,7 @@ export default function Hub({
         configuredSession.browser_project_root = dir;
         acpChatSessionActions.setSessionMetadata(configuredSession.id, configuredSession);
       }
+      if (graphId) await attachGraph(configuredSession.id, graphId);
       const browserDraft = consumePendingSelection(hubId);
       const hasBrowser = Boolean(await window.electron.liveBrowserWorkspaceRead(hubId));
       if (browserDraft || hasBrowser) {
@@ -311,10 +316,13 @@ export default function Hub({
           browserMode === 'expanded' && 'hidden'
         )}
       >
-        <div className="absolute right-14 top-3 z-10 max-w-[calc(100%-3.5rem)]">
+        <div className="absolute right-24 top-3 z-10 max-w-[calc(100%-6rem)]">
           <MemoryMonitor />
         </div>
-        <div className="absolute right-3 top-3 z-[100]">
+        <div className="absolute right-3 top-8 z-[100] flex gap-1">
+          {!isExternalBackendWindow() && !isRemoteArchiveOnlyWindow() && (
+            <KnowledgeGraph draft={{ id: graphId, select: setGraphId }} />
+          )}
           <Button
             variant={browserMode !== 'chatOnly' ? 'secondary' : 'ghost'}
             size="sm"

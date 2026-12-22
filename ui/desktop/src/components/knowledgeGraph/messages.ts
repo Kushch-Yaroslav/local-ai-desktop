@@ -1,0 +1,70 @@
+import { defineMessages } from '../../i18n';
+export const messages = defineMessages({
+  title: { id: 'knowledgeGraph.title', defaultMessage: 'Knowledge graphs' },
+  library: { id: 'knowledgeGraph.library', defaultMessage: 'Library' },
+  new: { id: 'knowledgeGraph.new', defaultMessage: 'New graph' },
+  create: { id: 'knowledgeGraph.create', defaultMessage: 'Create and attach' },
+  name: { id: 'knowledgeGraph.name', defaultMessage: 'Graph name' },
+  attach: { id: 'knowledgeGraph.attach', defaultMessage: 'Attach to chat' },
+  detach: { id: 'knowledgeGraph.detach', defaultMessage: 'Detach' },
+  active: { id: 'knowledgeGraph.active', defaultMessage: 'Attached to this chat' },
+  delete: { id: 'knowledgeGraph.delete', defaultMessage: 'Delete graph' },
+  confirm: {
+    id: 'knowledgeGraph.confirm',
+    defaultMessage:
+      'Delete \u201c{name}\u201d permanently? It will disappear from all chats. Messages will be kept.',
+  },
+  cancel: { id: 'knowledgeGraph.cancel', defaultMessage: 'Cancel' },
+  empty: { id: 'knowledgeGraph.empty', defaultMessage: 'Keep a trail of your research' },
+  hint: {
+    id: 'knowledgeGraph.hint',
+    defaultMessage:
+      'For multi-step work, the app saves the goal, tool milestones and a short excerpt of the answer. Graphs survive chat deletion and can be shared with other chats.',
+  },
+  manual: {
+    id: 'knowledgeGraph.manual',
+    defaultMessage:
+      'Only you can add notes. The model can read an attached graph. Enable automatic writing to resume tracking.',
+  },
+  automatic: { id: 'knowledgeGraph.automatic', defaultMessage: 'Auto-save in this chat' },
+  gestures: {
+    id: 'knowledgeGraph.gestures',
+    defaultMessage: 'Scroll to zoom · Drag the background to pan',
+  },
+  conclusion: { id: 'knowledgeGraph.conclusion', defaultMessage: 'Conclusion' },
+  noNodes: {
+    id: 'knowledgeGraph.noNodes',
+    defaultMessage: 'No notes yet. Add a goal or ask the model to investigate.',
+  },
+  goal: { id: 'knowledgeGraph.goal', defaultMessage: 'Goal' },
+  plan: { id: 'knowledgeGraph.plan', defaultMessage: 'Plan' },
+  intention: { id: 'knowledgeGraph.intention', defaultMessage: 'Intention' },
+  fact: { id: 'knowledgeGraph.fact', defaultMessage: 'Fact' },
+  failure: { id: 'knowledgeGraph.failure', defaultMessage: 'Failure' },
+  nodes: { id: 'knowledgeGraph.nodes', defaultMessage: 'Nodes' },
+  chats: { id: 'knowledgeGraph.chats', defaultMessage: 'Chats' },
+  search: { id: 'knowledgeGraph.search', defaultMessage: 'Find a note' },
+  zoomIn: { id: 'knowledgeGraph.zoomIn', defaultMessage: 'Zoom in' },
+  zoomOut: { id: 'knowledgeGraph.zoomOut', defaultMessage: 'Zoom out' },
+  fit: { id: 'knowledgeGraph.fit', defaultMessage: 'Fit graph' },
+  add: { id: 'knowledgeGraph.add', defaultMessage: 'Add note' },
+  save: { id: 'knowledgeGraph.save', defaultMessage: 'Save' },
+  note: { id: 'knowledgeGraph.note', defaultMessage: 'Note text' },
+  type: { id: 'knowledgeGraph.type', defaultMessage: 'Note type' },
+  from: { id: 'knowledgeGraph.from', defaultMessage: 'Follows' },
+  to: { id: 'knowledgeGraph.to', defaultMessage: 'Leads to' },
+  root: { id: 'knowledgeGraph.root', defaultMessage: 'Independent node' },
+  error: {
+    id: 'knowledgeGraph.error',
+    defaultMessage: 'Could not update the graph. Check your connection and backend version.',
+  },
+  retry: { id: 'knowledgeGraph.retry', defaultMessage: 'Retry' },
+  close: { id: 'knowledgeGraph.close', defaultMessage: 'Close details' },
+  latest: { id: 'knowledgeGraph.latest', defaultMessage: 'Latest note' },
+  loading: { id: 'knowledgeGraph.loading', defaultMessage: 'Loading graphs\u2026' },
+  next: { id: 'knowledgeGraph.next', defaultMessage: 'Next match' },
+  preview: {
+    id: 'knowledgeGraph.preview',
+    defaultMessage: 'Preview only. Attach to share this graph with the model.',
+  },
+});

@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: expose supported presets through 1024K.
 // Presentation only: keep the discovery registry, formulas and exact token counts unchanged.
 import type { ContextDiscoveryOption } from './contextEstimator';
 export interface ContextChoice {
@@ -45,7 +46,7 @@ export function contextChoices(
   }
   const measuredValues = new Set([...found.values()].map((option) => option.tokens));
   const choices: ContextChoice[] = [
-    ...[16384, 32768, 65536, 131072, 262144]
+    ...[16384, 32768, 65536, 131072, 262144, 524288, 1048576]
       .filter((n) => n <= hardLimit && !measuredValues.has(n))
       .map((tokens) => ({ tokens })),
     ...found.values(),

@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: persistent knowledge graphs.
 use crate::agents::Container;
 use crate::config::paths::Paths;
 use crate::config::ExtensionConfig;
@@ -29,7 +30,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use tracing::{info, warn};
 
-pub const CURRENT_SCHEMA_VERSION: i32 = 17;
+pub const CURRENT_SCHEMA_VERSION: i32 = 19;
 pub const SESSIONS_FOLDER: &str = "sessions";
 pub const DB_NAME: &str = "sessions.db";
 const MILLISECOND_TIMESTAMP_THRESHOLD: i64 = 10_000_000_000;
@@ -1284,6 +1285,7 @@ impl SessionStorage {
         // the inventory tables don't yet exist — which raced as
         // `no such table: provider_inventory_entries`.
         crate::providers::inventory::create_tables(&mut tx).await?;
+        super::knowledge_graph::create_tables(&mut tx).await?;
 
         tx.commit().await?;
 
@@ -1778,6 +1780,7 @@ impl SessionStorage {
                     }
                 }
             }
+            18 | 19 => super::knowledge_graph::create_tables(tx).await?,
             _ => {
                 anyhow::bail!("Unknown migration version: {}", version);
             }

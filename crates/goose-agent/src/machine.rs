@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: preserve template-specific reasoning levels.
 use std::{
     collections::HashSet,
     sync::{Arc, Mutex},
@@ -19,6 +20,9 @@ use goose_provider_types::thinking::ThinkingEffort;
 pub trait MachineSession: MaybeSend + MaybeSync {
     fn id(&self) -> &str;
     fn conversation(&self) -> Option<&Conversation>;
+    fn template_effort(&self) -> Option<String> {
+        None
+    }
     fn thinking_effort(&self) -> Option<ThinkingEffort> {
         None
     }

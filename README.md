@@ -1,6 +1,8 @@
 # Local AI Desktop
 
-**Stable release: v0.4.1**
+**Latest source release: [v0.4.3](https://github.com/Kushch-Yaroslav/local-ai-desktop/releases/tag/v0.4.3)**
+
+**Ubuntu installer: v0.4.1**
 
 Local AI Desktop is an independently developed desktop AI agent based on the open-source [Goose project](https://github.com/aaif-goose/goose). It combines Goose's Rust agent runtime with a desktop workspace for local GGUF inference and project work.
 
@@ -19,6 +21,8 @@ The package contains Electron, the Goose backend, the bundled Node/Playwright Li
 
 ## Highlights
 
+- Persistent knowledge graphs for multi-step research, shared between local chats, with automatic checkpoints, search, pan and zoom. See the [v0.4.3 release notes](docs/releases/v0.4.3.md).
+
 - Separate Chat and Agent modes. Goose enforces that Chat does not execute tools; Agent tool use follows its configured permission policy.
 - Local GGUF inference with an application-managed llama.cpp runtime, configurable inference settings, GPU/CPU offload controls, Flash Attention, and maximum-context discovery.
 - Experimental Qwen MTP speculative decoding for compatible models and runtime configurations.
@@ -26,6 +30,10 @@ The package contains Electron, the Goose backend, the bundled Node/Playwright Li
 - Parallel local GGUF subagents with managed llama.cpp, per-session context monitoring, and automatic child-session compaction.
 - Sidebar actions for deleting saved chats and project groups while keeping project files.
 - Ubuntu x64 packaging and Local AI Desktop launcher integration.
+
+## Knowledge graphs
+
+![Knowledge graph showing a build investigation with connected evidence and a conclusion](docs/img/releases/v0.4.3/knowledge-graph.png)
 
 ## Legacy screenshots
 

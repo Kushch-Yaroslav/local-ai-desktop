@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: graph activation for local chats.
 import { methods, type SessionInfo } from '@agentclientprotocol/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAcpClient } from '../acpConnection';
@@ -131,6 +132,7 @@ describe('ACP sessions', () => {
       sessionId: 'session-1',
       cwd: '/tmp',
       mcpServers: [],
+      _meta: { knowledgeGraph: 'local' },
     });
     expect(client.goose.sessionInfo_unstable).toHaveBeenCalledTimes(2);
     expect(result.sessionInfo).toBe(loadedSessionInfo);
@@ -150,6 +152,7 @@ describe('ACP sessions', () => {
       mcpServers: [],
       _meta: {
         client: 'goose-desktop',
+        knowledgeGraph: 'local',
         enabledExtensions: [],
       },
     });
@@ -163,7 +166,7 @@ describe('ACP sessions', () => {
     expect(client.connection.agent.request).toHaveBeenCalledWith(methods.agent.session.new, {
       cwd: '/tmp',
       mcpServers: [],
-      _meta: { client: 'goose-desktop' },
+      _meta: { client: 'goose-desktop', knowledgeGraph: 'local' },
     });
   });
 
@@ -193,6 +196,7 @@ describe('ACP sessions', () => {
       mcpServers: [],
       _meta: {
         client: 'goose-desktop',
+        knowledgeGraph: 'local',
         recipeDeeplink: 'goose://recipe?url=example',
         recipeParameterScopeId: 'scope-1',
       },

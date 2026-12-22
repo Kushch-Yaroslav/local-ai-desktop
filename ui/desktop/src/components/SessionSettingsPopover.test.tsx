@@ -1,3 +1,6 @@
+// Modified for Local AI Desktop: confirmed per-request reasoning controls.
+import { toast } from 'react-toastify';
+vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 import { rememberSessionConfiguration } from '../acp/sessionConfiguration';
 import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -47,7 +50,7 @@ vi.mock('../acp/acpConnection', () => ({
 vi.mock('../acp/chatSessionStore', () => ({
   acpChatSessionActions: { setSessionMetadata },
   useAcpChatSessionSnapshot: snapshot,
-  acpChatSessionStore: { getActivitySnapshots: activitySnapshots },
+  acpChatSessionStore: { getActivitySnapshots: activitySnapshots, getSnapshot: snapshot },
 }));
 
 const profile = {
@@ -102,6 +105,9 @@ describe('SessionSettingsPopover', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    request.mockReset().mockImplementation(async (_, params) => ({
+      configOptions: [{id:params.configId,currentValue:params.value}],
+    }));
     readDefault.mockResolvedValue('auto');
     Object.assign(window.electron, {
       ggufCapabilities: vi.fn().mockResolvedValue({ thinking: false, vision: false }),
@@ -204,6 +210,7 @@ describe('SessionSettingsPopover', () => {
     expect(screen.queryByLabelText('Reasoning effort')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Thinking'), 'on');
     expect(screen.getByLabelText('Reasoning effort')).toHaveValue('low');
+    expect(toast.info).toHaveBeenLastCalledWith(expect.stringContaining('first request'),expect.anything());
     expect(screen.getByLabelText('Thinking')).toHaveValue('on');
     expect(request).not.toHaveBeenCalled();
   });
@@ -223,7 +230,7 @@ describe('SessionSettingsPopover', () => {
     window.electron.ggufCapabilities = vi
       .fn()
       .mockResolvedValue({ thinking: true, nativeEfforts: true });
-    request.mockResolvedValue({});
+
     const user = userEvent.setup();
     render(<SessionSettingsPopover sessionId="native-effort" />, { wrapper: IntlTestWrapper });
     await user.click(screen.getByRole('button', { name: 'Session settings' }));
@@ -622,4 +629,55 @@ it('hydrates the real global mode before a new-chat mode can be selected', async
   expect(screen.getByLabelText('Agent mode')).toBeDisabled();
   resolve('chat');
   await waitFor(() => expect(screen.getByLabelText('Agent mode')).toHaveValue('chat'));
+});
+
+describe('reasoning acknowledgements in the Russian interface', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    snapshot.mockReturnValue({activePromptAttemptId:'running',session:{provider_name:'managed-provider',model_config:{model_name:'local-gguf',request_params:{thinking_effort:'low'}}}});
+    window.electron.ggufList=vi.fn().mockResolvedValue([{profile,available:true}]);
+    window.electron.ggufCapabilities=vi.fn().mockResolvedValue({thinking:true,nativeEfforts:true,reasoning:{
+      thinkingToggleSupported:true,reasoningEffortSupported:true,nativeQwenEfforts:true,
+      supportedEfforts:['xhigh','medium','low'],status:'available',
+    }});
+    request.mockReset().mockImplementation(async (_,params)=>({configOptions:[{id:params.configId,currentValue:params.value}]}));
+  });
+  it('shows only native English labels and confirms changes after acknowledgement',async()=>{
+    const user=userEvent.setup();
+    render(<SessionSettingsPopover sessionId="busy-qwen" />,{wrapper:RussianWrapper});
+    await user.click(screen.getByRole('button',{name:'Настройки сеанса'}));
+    const select=await screen.findByLabelText('Уровень рассуждений') as HTMLSelectElement;
+    expect(Array.from(select.options,o=>o.text)).toEqual(['Low','Medium','XHigh']);
+    let confirm!:(r:unknown)=>void;
+    request.mockImplementationOnce(()=>new Promise(resolve=>{confirm=resolve}));
+    await user.selectOptions(select,'high');
+    expect(toast.success).not.toHaveBeenCalled();
+    confirm({configOptions:[{id:'thinking_effort',currentValue:'high'}]});
+    await waitFor(()=>expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/XHigh.*следующем вызове модели/),expect.anything()));
+    await user.selectOptions(screen.getByLabelText('Размышления'),'off');
+    await waitFor(()=>expect(toast.success).toHaveBeenLastCalledWith(expect.stringContaining('Размышления выключены'),expect.anything()));
+    await user.selectOptions(screen.getByLabelText('Размышления'),'on');
+    await waitFor(()=>expect(toast.success).toHaveBeenLastCalledWith(expect.stringContaining('Размышления включены · XHigh'),expect.anything()));
+  });
+  it('reports rejection without overwriting the returned level',async()=>{
+    const user=userEvent.setup();
+    request.mockResolvedValueOnce({configOptions:[{id:'thinking_effort',currentValue:'low'}]});
+    render(<SessionSettingsPopover sessionId="rejected-qwen" />,{wrapper:RussianWrapper});
+    await user.click(screen.getByRole('button',{name:'Настройки сеанса'}));
+    const select=await screen.findByLabelText('Уровень рассуждений');
+    await user.selectOptions(select,'high');
+    await waitFor(()=>expect(toast.error).toHaveBeenCalled());
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(select).toHaveValue('low');
+  });
+  it('uses the High label for the STRATA middle preset',async()=>{
+    window.electron.ggufList=vi.fn().mockResolvedValue([{profile:{...profile as object,engine:'strata'},available:true}]);
+    window.electron.ggufCapabilities=vi.fn().mockResolvedValue({thinking:true,nativeEfforts:true});
+    render(<SessionSettingsPopover sessionId="strata-qwen" />,{wrapper:RussianWrapper});
+    await userEvent.click(screen.getByRole('button',{name:'Настройки сеанса'}));
+    const select=await screen.findByLabelText('Уровень рассуждений') as HTMLSelectElement;
+    expect(Array.from(select.options,o=>o.text)).toEqual(['Low','High','XHigh']);
+    await userEvent.selectOptions(select,'medium');
+    await waitFor(()=>expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('· High'),expect.anything()));
+  });
 });

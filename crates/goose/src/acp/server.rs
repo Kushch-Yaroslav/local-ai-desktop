@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session knowledge graphs.
 // Modified for Local AI Desktop: durable visual attachments and model-only browser context.
 use crate::acp::custom_notifications::*;
 use crate::acp::custom_requests::*;
@@ -1106,6 +1107,25 @@ impl AcpConnection {
         self.spawn_provider_inventory_refresh(session);
 
         Ok(extension_results)
+    }
+
+    async fn enable_desktop_graph(&self, id: &str) -> Result<(), agent_client_protocol::Error> {
+        self.services
+            .session_manager
+            .update_enabled_extensions(id, |extensions| {
+                push_or_replace_extension(
+                    extensions,
+                    ExtensionConfig::Platform {
+                        name: "knowledge".into(),
+                        description: "Persistent research notes".into(),
+                        display_name: Some("Knowledge graph".into()),
+                        bundled: Some(true),
+                        available_tools: vec![],
+                    },
+                );
+            })
+            .await
+            .internal_err()
     }
 
     async fn prepare_session_for_activation(

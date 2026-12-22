@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: confirmed per-request reasoning controls.
 import { describe, it, expect, vi } from 'vitest';
 import type { Session } from '../types/session';
 const { request, update } = vi.hoisted(() => ({ request: vi.fn(), update: vi.fn() }));
@@ -8,7 +9,7 @@ const session = { id: 'new-session', model_config: { model_name: 'local-gguf', t
 describe('first-message session configuration barrier', () => {
   it('awaits permission mode before effort, then releases the configured session', async () => {
     const order: string[] = [];
-    request.mockImplementation(async (method) => { order.push(String(method)); });
+    request.mockImplementation(async (method) => { order.push(String(method)); return {configOptions:[{id:'thinking_effort',currentValue:'low'}]}; });
     const result = await configureNewChatSession(session, { mode: 'approve', effort: 'low' });
     expect(order).toEqual(['session/set_mode', 'session/set_config_option']);
     expect(request).toHaveBeenCalledWith('session/set_mode', { sessionId: session.id, modeId: 'approve' });
@@ -16,7 +17,7 @@ describe('first-message session configuration barrier', () => {
     expect(result.model_config?.request_params?.thinking_effort).toBe('low');
   });
   it('applies the separate request budget before releasing the first inference', async () => {
-    request.mockReset().mockResolvedValue({});
+    request.mockReset().mockResolvedValue({configOptions:[{id:'thinking_effort',currentValue:'low'}]});
     const result = await configureNewChatSession(session, {mode:'chat',effort:'low',budget:512});
     expect(request.mock.calls.map(call => call[1].configId ?? 'mode')).toEqual(['mode','thinking_effort','thinking_budget']);
     expect(result.model_config?.request_params?.reasoning_budget_tokens).toBe(512);
@@ -28,4 +29,9 @@ describe('first-message session configuration barrier', () => {
   });
 });
 
-it('does not send a local budget reset to a cloud session that never advertised it',async()=>{request.mockReset().mockResolvedValue({});const result=await configureNewChatSession({...session,id:'cloud-session'},{effort:'low',budget:-1});expect(request.mock.calls.map(c=>c[1].configId)).toEqual(['thinking_effort']);expect(result.model_config?.request_params?.reasoning_budget_tokens).toBeUndefined();});
+it('does not send a local budget reset to a cloud session that never advertised it',async()=>{request.mockReset().mockResolvedValue({configOptions:[{id:'thinking_effort',currentValue:'low'}]});const result=await configureNewChatSession({...session,id:'cloud-session'},{effort:'low',budget:-1});expect(request.mock.calls.map(c=>c[1].configId)).toEqual(['thinking_effort']);expect(result.model_config?.request_params?.reasoning_budget_tokens).toBeUndefined();});
+
+it('blocks the first message if the backend returns a different effort',async()=>{
+  request.mockReset().mockResolvedValue({configOptions:[{id:'thinking_effort',currentValue:'off'}]});
+  await expect(configureNewChatSession({...session,id:'unconfirmed'},{effort:'low'})).rejects.toThrow('did not confirm');
+});

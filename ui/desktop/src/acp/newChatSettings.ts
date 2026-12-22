@@ -1,4 +1,4 @@
-import { getSessionConfiguration, rememberSessionConfiguration } from './sessionConfiguration';
+import { confirmSessionEffort, getSessionConfiguration, rememberSessionConfiguration } from './sessionConfiguration';
 // Local AI Desktop: configure a newly created session before releasing its first prompt.
 import { methods } from '@agentclientprotocol/sdk';
 import { getAcpClient } from './acpConnection';
@@ -17,8 +17,12 @@ export async function configureNewChatSession(session: Session, settings: NewCha
     await client.connection.agent.request(methods.agent.session.setMode, { sessionId: session.id, modeId: settings.mode });
     rememberSessionConfiguration(session.id, { modes: { currentModeId: settings.mode } });
   }
-  if (settings.effort) rememberSessionConfiguration(session.id, await client.connection.agent.request(methods.agent.session.setConfigOption, { sessionId: session.id, configId: 'thinking_effort', value: settings.effort }));
-  if (settings.effort) rememberSessionConfiguration(session.id, { configOptions: [{ id: 'thinking_effort', currentValue: settings.effort }] });
+  if (settings.effort) {
+    const response = await client.connection.agent.request(methods.agent.session.setConfigOption, {
+      sessionId: session.id, configId: 'thinking_effort', value: settings.effort,
+    });
+    confirmSessionEffort(session.id, response, settings.effort);
+  }
   if (budget !== undefined) {
     rememberSessionConfiguration(session.id, await client.connection.agent.request(methods.agent.session.setConfigOption, {sessionId: session.id, configId: 'thinking_budget', value: String(budget)}));
   }

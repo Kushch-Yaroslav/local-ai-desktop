@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: confirmed per-request reasoning controls.
 /**
  * @vitest-environment jsdom
  * Modified for Local AI Desktop: cover settings applied before a new chat starts.
@@ -121,7 +122,7 @@ describe('Hub', () => {
   it('holds the initial-message event until draft mode and effort are acknowledged', async () => {
     vi.mocked(createSession).mockResolvedValue({ id: 'draft-config-session' } as Session);
     let acknowledge!: () => void;
-    configureRequest.mockImplementationOnce(() => new Promise<void>((resolve) => { acknowledge = resolve; })).mockResolvedValueOnce(undefined);
+    configureRequest.mockImplementationOnce(() => new Promise<void>((resolve) => { acknowledge = resolve; })).mockResolvedValueOnce({configOptions:[{id:'thinking_effort',currentValue:'low'}]});
     const sent = vi.fn();
     window.addEventListener('add-active-session', sent);
     renderHub({ current: DRAFT });

@@ -1,9 +1,11 @@
+// Modified for Local AI Desktop: persistent knowledge graphs.
 mod chat_history_search;
 mod diagnostics;
 mod export_html;
 mod export_markdown;
 pub mod extension_data;
 pub mod import_formats;
+pub(crate) mod knowledge_graph;
 mod last_message_snippet;
 mod legacy;
 pub mod session_manager;

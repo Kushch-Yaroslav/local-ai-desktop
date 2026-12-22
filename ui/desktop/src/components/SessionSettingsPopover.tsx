@@ -1,9 +1,11 @@
+// Modified for Local AI Desktop: acknowledge reasoning settings and explain request timing.
+import { toast } from 'react-toastify';
 import { acpReadConfig } from '../acp/config';
 import { contextChoices } from '../contextDiscovery/contextChoices';
 import { parseDiscoveryFailure, safeDiscoveryError } from '../contextDiscovery/discoveryFailure';
 // Modified for Local AI Desktop: portal-based collision-aware session controls.
 import * as Popover from '@radix-ui/react-popover';
-import { rememberSessionConfiguration, useSessionConfiguration } from '../acp/sessionConfiguration';
+import { confirmSessionEffort, rememberSessionConfiguration, useSessionConfiguration } from '../acp/sessionConfiguration';
 import { useEffect, useRef, useState } from 'react';
 import { Settings2, X, Search, LoaderCircle } from 'lucide-react';
 import { methods } from '@agentclientprotocol/sdk';
@@ -36,6 +38,15 @@ import {
 } from '../acp/remoteManagedGguf';
 
 const messages = defineMessages({
+  effortSelected: { id: 'sessionSettings.effortSelected', defaultMessage: 'Reasoning effort · {level}' },
+  thinkingEnabled: { id: 'sessionSettings.thinkingEnabled', defaultMessage: 'Thinking enabled' },
+  thinkingDisabled: { id: 'sessionSettings.thinkingDisabled', defaultMessage: 'Thinking disabled' },
+  thinkingDraft: { id: 'sessionSettings.thinkingDraft', defaultMessage: 'Selected for the first request in the new chat.' },
+  thinkingNext: { id: 'sessionSettings.thinkingNext', defaultMessage: 'Saved for the next model request.' },
+  thinkingBusy: { id: 'sessionSettings.thinkingBusy', defaultMessage: 'The current generation is unchanged. The next model call will use this setting.' },
+  thinkingHint: { id: 'sessionSettings.thinkingHint', defaultMessage: 'Changes apply on the next model call, including after a tool runs.' },
+  thinkingError: { id: 'sessionSettings.thinkingError', defaultMessage: 'The server did not confirm the change. Check the current selection.' },
+
   thinkingToggle: { id: 'sessionSettings.thinkingToggle', defaultMessage: 'Thinking' },
   budgetReset: {
     id: 'sessionSettings.budgetReset',
@@ -254,7 +265,6 @@ export default function SessionSettingsPopover({
   const [effortPending, setEffortPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [modeOverride, setModeOverride] = useState<GooseMode | null>(null);
-  const [effortOverride, setEffortOverride] = useState<ThinkingEffort | null>(null);
   const [profiles, setProfiles] = useState<ProfileEntry[]>([]);
   const [runtime, setRuntime] = useState<RuntimeState>({ phase: 'idle' });
   const [catalog, setCatalog] = useState<{
@@ -404,12 +414,11 @@ export default function SessionSettingsPopover({
     ? (currentConfiguration?.effort ?? session?.model_config?.request_params?.thinking_effort)
     : draft?.effort;
   const currentEffort =
-    effortOverride ??
     (configuredEffort === 'off'
       ? 'off'
       : efforts.includes(configuredEffort as ThinkingEffort)
       ? (configuredEffort as ThinkingEffort)
-      : managedThinking ? 'high' : efforts[0] ?? 'off');
+      : managedThinking && (efforts.includes('high') || !efforts.length) ? 'high' : efforts[0] ?? 'off');
   const [rememberedEffort, setRememberedEffort] = useState<ThinkingEffort>('high');
   useEffect(() => {
     setRememberedEffort('high');
@@ -424,7 +433,6 @@ export default function SessionSettingsPopover({
 
   useEffect(() => {
     setModeOverride(null);
-    setEffortOverride(null);
     setError(null);
     setOperationError(null);
     setUnsupported([]);
@@ -551,50 +559,64 @@ export default function SessionSettingsPopover({
     }
   };
 
-  const applyEffort = async (value: ThinkingEffort) => {
+  const effortLabel = (value: ThinkingEffort) =>
+    intl.formatMessage(
+      managedNativeQwenEffort && value === 'high'
+        ? messages.xhigh
+        : strata && value === 'medium'
+          ? messages.high
+          : messages[effortLabels[value]]
+    );
+
+  const applyEffort = async (value: ThinkingEffort, toggle = false) => {
+    const level = effortLabel(value);
+    const title = toggle
+      ? intl.formatMessage(value === 'off' ? messages.thinkingDisabled : messages.thinkingEnabled)
+        + (value !== 'off' && efforts.length ? ' · ' + level : '')
+      : intl.formatMessage(messages.effortSelected, { level });
+    const options = { position: 'bottom-right' as const, autoClose: 5000 };
+    const resetBudget = managedThinking && (managedNativeQwenEffort || !efforts.length);
     if (!sessionId) {
-      onDraftChange?.({ ...draft, effort: value, ...(managedThinking ? { budget: -1 } : {}) });
+      if (!onDraftChange) return;
+      onDraftChange({ ...draft, effort: value, ...(resetBudget ? { budget: -1 } : {}) });
+      toast.info(title + ' — ' + intl.formatMessage(messages.thinkingDraft), options);
       return;
     }
+    const running = !!(snapshot?.activePromptAttemptId || snapshot?.activeRunId);
     setEffortPending(true);
     setError(null);
     try {
       const client = await getAcpClient();
-      if (managedThinking)
-        rememberSessionConfiguration(
-          sessionId,
+      const budget = currentConfiguration?.budget ?? session?.model_config?.request_params?.reasoning_budget_tokens;
+      if (resetBudget && budget !== undefined && budget !== -1) {
+        rememberSessionConfiguration(sessionId,
           await client.connection.agent.request(methods.agent.session.setConfigOption, {
-            sessionId,
-            configId: 'thinking_budget',
-            value: '-1',
+            sessionId, configId: 'thinking_budget', value: '-1',
           })
         );
-      rememberSessionConfiguration(
-        sessionId,
-        await client.connection.agent.request(methods.agent.session.setConfigOption, {
-          sessionId,
-          configId: 'thinking_effort',
-          value,
-        })
-      );
-      rememberSessionConfiguration(sessionId, {
-        configOptions: [{ id: 'thinking_effort', currentValue: value }],
+      }
+      const result = await client.connection.agent.request(methods.agent.session.setConfigOption, {
+        sessionId, configId: 'thinking_effort', value,
       });
-      if (session)
+      confirmSessionEffort(sessionId, result, value);
+      const latest = acpChatSessionStore.getSnapshot(sessionId)?.session;
+      if (latest && latest.provider_name === session?.provider_name && latest.model_config?.model_name === modelName)
         acpChatSessionActions.setSessionMetadata(sessionId, {
-          ...session,
+          ...latest,
           model_config: {
-            ...(session?.model_config ?? { model_name: modelName, toolshim: false }),
+            ...(latest.model_config ?? { model_name: modelName, toolshim: false }),
             request_params: {
-              ...session?.model_config?.request_params,
+              ...latest.model_config?.request_params,
               thinking_effort: value,
-              ...(managedThinking ? { reasoning_budget_tokens: -1 } : {}),
+              ...(resetBudget ? { reasoning_budget_tokens: -1 } : {}),
             },
           },
         });
-      setEffortOverride(null);
+      toast.success(title + ' — ' + intl.formatMessage(running ? messages.thinkingBusy : messages.thinkingNext), options);
     } catch {
-      setError(intl.formatMessage(messages.unavailable));
+      const message = intl.formatMessage(messages.thinkingError);
+      setError(message);
+      toast.error(message, options);
     } finally {
       setEffortPending(false);
     }
@@ -810,7 +832,7 @@ export default function SessionSettingsPopover({
                     disabled={effortPending}
                     value={currentEffort === 'off' ? 'off' : 'on'}
                     onChange={(e) =>
-                      void applyEffort(e.target.value === 'off' ? 'off' : rememberedEffort)
+                      void applyEffort(e.target.value === 'off' ? 'off' : efforts.includes(rememberedEffort) ? rememberedEffort : efforts[0] ?? 'high', true)
                     }
                     className="w-full rounded-lg border border-border-primary bg-background-primary px-2 py-1.5 text-sm"
                   >
@@ -841,18 +863,15 @@ export default function SessionSettingsPopover({
                     className="w-full rounded-lg border border-border-primary bg-background-primary px-2 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-border-primary"
                   >
                     {efforts.map((effort) => (
-                        <option key={effort} value={effort}>
-                          {intl.formatMessage(
-                            managedNativeQwenEffort && effort === 'high' && managedNativeEffort
-                              ? messages.xhigh
-                              : strata && effort === 'medium'
-                                ? messages[effortLabels.high]
-                                : messages[effortLabels[effort]]
-                          )}
-                        </option>
-                      ))}
+                      <option key={effort} value={effort}>{effortLabel(effort)}</option>
+                    ))}
                   </select>
                 </>
+              )}
+              {reasoningControls.status === 'available' && (
+                <p className="mb-3 mt-1 text-[11px] leading-4 text-text-secondary">
+                  {intl.formatMessage(sessionId ? messages.thinkingHint : messages.thinkingDraft)}
+                </p>
               )}
               {localProfile && catalog && (
                 <section
@@ -1048,7 +1067,7 @@ export default function SessionSettingsPopover({
                           : intl.formatMessage(messages.searching)}
                       </p>
                       <div className="mt-1.5 flex h-2 items-center gap-1" aria-hidden="true">
-                        {[16384, 32768, 65536, 131072, 262144]
+                        {[16384, 32768, 65536, 131072, 262144, 524288, 1048576]
                           .filter((value) => value <= catalog.hardLimit)
                           .map((value) => {
                             const selected = selectedContext === value;

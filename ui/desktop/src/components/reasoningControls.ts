@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: confirmed per-request reasoning controls.
 import type { ManagedReasoningCapabilities } from '../ggufReasoningCapabilities';
 import type { ThinkingEffort } from '../types/providers';
 
@@ -20,7 +21,8 @@ export function resolveReasoningControls(options: {
     if (detected) return {
       thinkingToggle: detected.thinkingToggleSupported,
       effortOptions: detected.reasoningEffortSupported
-        ? detected.supportedEfforts.map(value => detected.nativeQwenEfforts && value === 'xhigh' ? 'high' : value) : [],
+        ? Array.from(VALID_EFFORTS).filter(value => value !== 'off' && detected.supportedEfforts.includes(value))
+            .map(value => detected.nativeQwenEfforts && value === 'xhigh' ? 'high' : value) : [],
       status: detected.status,
     };
     if (!options.managed.thinking) {

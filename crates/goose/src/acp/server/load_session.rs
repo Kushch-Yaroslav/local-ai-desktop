@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session knowledge graphs.
 // Modified for Local AI Desktop: viewing a subagent never activates its execution session.
 use super::message_meta::{
     content_chunk_for_message, merge_message_meta, populate_output_token_limit_content,
@@ -405,6 +406,18 @@ impl AcpConnection {
         let cwd = effective_session_cwd(self.session_cwd.as_deref(), &args.cwd);
         validate_absolute_cwd(&cwd)?;
 
+        if super::meta_string(args.meta.as_ref(), "knowledgeGraph")?.as_deref() == Some("local")
+            && !crate::session::EnabledExtensionsState::from_extension_data(&session.extension_data)
+                .is_some_and(|s| s.extensions.iter().any(|e| e.name() == "knowledge"))
+        {
+            self.enable_desktop_graph(&session.id).await?;
+            session = self
+                .services
+                .session_manager
+                .get_session(&session.id, true)
+                .await
+                .internal_err()?;
+        }
         session = self
             .prepare_session_for_activation(session, cwd, args.mcp_servers, true)
             .await?;

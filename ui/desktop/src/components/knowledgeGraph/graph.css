@@ -1,0 +1,304 @@
+.kg {
+  --paper: var(--color-background-primary);
+  --wash: var(--color-background-secondary);
+  --rule: var(--color-border-primary);
+  --muted: color-mix(in srgb, var(--color-text-secondary) 68%, var(--color-text-primary));
+  font-size: 14px;
+}
+.kg-body {
+  display: grid;
+  grid-template-columns: clamp(192px, 21vw, 280px) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.kg aside,
+.kg main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.kg aside {
+  background: var(--wash);
+  border-right: 1px solid var(--rule);
+  padding: 18px 12px;
+  gap: 14px;
+}
+.kg-heading {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--muted);
+  padding-left: 8px;
+}
+.kg nav {
+  overflow: auto;
+  flex: 1;
+}
+.kg nav button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 12px 10px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  margin-bottom: 5px;
+  cursor: pointer;
+}
+.kg nav button:hover,
+.kg nav button[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 1px 4px #0001;
+}
+.kg nav strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-weight: 550;
+}
+.kg nav svg {
+  color: #16ac83;
+  flex-shrink: 0;
+}
+.kg small,
+.kg aside p,
+.kg-empty p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.kg aside p {
+  padding: 6px;
+}
+.kg header,
+.kg footer,
+.kg-tools,
+.kg-card span,
+.kg-detail button,
+.kg-tools label,
+.kg-tools button,
+.kg footer span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kg header,
+.kg footer,
+.kg-tools {
+  padding: 12px 18px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+}
+.kg h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.kg footer {
+  border-top: 1px solid var(--rule);
+  border-bottom: 0;
+  gap: 18px;
+  font-size: 12px;
+  justify-content: center;
+}
+.kg-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  max-width: 420px;
+  padding: 18px;
+  margin: auto;
+}
+.kg-empty > svg {
+  width: 56px;
+  height: 56px;
+  padding: 12px;
+  background: #16ac8318;
+  color: #16ac83;
+  border-radius: 16px;
+}
+.kg-tools {
+  padding: 6px 14px;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kg-tools label {
+  padding: 0 6px;
+  max-width: 50%;
+}
+.kg-tools input {
+  width: 145px;
+  min-width: 0;
+  outline: none;
+}
+.kg-tools button,
+.kg-detail button {
+  padding: 6px;
+  cursor: pointer;
+  border-radius: 6px;
+  display: inline-flex;
+  vertical-align: middle;
+}
+.kg-tools button:hover,
+.kg-detail button:hover {
+  background: var(--wash);
+}
+.kg-map {
+  flex: 1;
+  min-height: 100px;
+  overflow: clip;
+  position: relative;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  background-color: color-mix(in srgb, var(--wash) 52%, var(--paper));
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--muted) 23%, transparent) 1px,
+    transparent 1px
+  );
+}
+.kg-map[data-dragging] {
+  cursor: grabbing;
+}
+.kg-gestures {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  width: max-content;
+  max-width: 95%;
+  text-align: center;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  color: var(--muted);
+  padding: 4px 12px;
+  font-size: 11px;
+}
+.kg-auto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.kg-card {
+  position: absolute;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left-width: 4px;
+  border-radius: 12px;
+  box-shadow: 0 3px 9px #0000000b;
+  text-align: left;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kg-card:hover,
+.kg-card[aria-pressed='true'] {
+  outline: 2px solid;
+  outline-offset: 2px;
+  box-shadow: 0 4px 16px #0002;
+}
+.kg-card span {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+}
+.kg-card small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.kg-card p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 19px;
+}
+.kg-detail {
+  max-height: 32%;
+  overflow: auto;
+  border-top: 1px solid var(--rule);
+  padding: 10px 20px;
+  font-size: 13px;
+}
+.kg-detail p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.kg-detail button {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kg-form {
+  margin: auto;
+  display: grid;
+  gap: 14px;
+  width: min(450px, 95%);
+  padding: 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.kg-form :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 10px;
+}
+@media (max-width: 760px) {
+  .kg-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .kg aside {
+    padding: 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .kg nav {
+    display: flex;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .kg nav button {
+    padding: 4px 8px;
+    margin: 0;
+    width: auto;
+  }
+  .kg aside p,
+  .kg-heading {
+    display: none;
+  }
+  .kg header,
+  .kg footer {
+    padding: 8px;
+    gap: 6px;
+  }
+  .kg header > div {
+    flex-basis: 100%;
+  }
+  .kg footer span {
+    gap: 3px;
+  }
+  .kg main {
+    overflow: auto;
+  }
+}

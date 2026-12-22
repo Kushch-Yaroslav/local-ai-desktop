@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session knowledge graphs.
 #[cfg(feature = "tree-sitter")]
 pub mod analyze;
 #[cfg(feature = "platform-apps")]
@@ -10,6 +11,7 @@ pub mod developer;
 pub mod ext_manager;
 #[cfg(feature = "code-mode")]
 mod javascript;
+mod knowledge;
 #[cfg(feature = "scheduler")]
 pub mod scheduler;
 pub mod summarize;
@@ -33,6 +35,18 @@ pub use ext_manager::SEARCH_AVAILABLE_EXTENSIONS_TOOL_NAME;
 pub static PLATFORM_EXTENSIONS: Lazy<HashMap<&'static str, PlatformExtensionDef>> = Lazy::new(
     || {
         let mut map = HashMap::new();
+        map.insert(
+            "knowledge",
+            PlatformExtensionDef {
+                name: "knowledge",
+                display_name: "Knowledge graph",
+                description: "Persistent research notes shared between chats",
+                default_enabled: false,
+                unprefixed_tools: true,
+                hidden: true,
+                client_factory: |ctx| Some(Box::new(knowledge::Knowledge::new(ctx))),
+            },
+        );
 
         #[cfg(feature = "tree-sitter")]
         map.insert(

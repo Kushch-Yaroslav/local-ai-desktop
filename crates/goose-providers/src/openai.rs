@@ -554,6 +554,47 @@ impl OpenAiProvider {
             || self.managed_qwen()
     }
 
+    // Managed non-Qwen templates advertise the exact values accepted by Jinja.
+    fn template_efforts(&self) -> Option<ThinkingEffortCapability> {
+        let headers = self.custom_headers.as_ref()?;
+        if !self.managed_gguf() || headers.get("X-Local-AI-Managed-Template")? != "gguf-effort-v1" {
+            return None;
+        }
+        let mut values: Vec<_> = headers
+            .get("X-Local-AI-Reasoning-Efforts")?
+            .split(',')
+            .map(str::trim)
+            .filter(|v| matches!(*v, "minimal" | "low" | "medium" | "high" | "xhigh" | "max"))
+            .map(|value| ThinkingEffortOption {
+                value: value.into(),
+                label: value.into(),
+            })
+            .collect();
+        let current = values
+            .iter()
+            .find(|v| v.value == "high")
+            .or_else(|| values.first())?
+            .value
+            .clone();
+        if headers
+            .get("X-Local-AI-Reasoning-Toggle")
+            .is_some_and(|v| v == "1")
+        {
+            values.insert(
+                0,
+                ThinkingEffortOption {
+                    value: "off".into(),
+                    label: "Off".into(),
+                },
+            );
+        }
+        Some(ThinkingEffortCapability {
+            option_id: "managed_template_effort".into(),
+            values,
+            current: Some(current),
+        })
+    }
+
     fn managed_qwen_native_effort(&self) -> bool {
         self.custom_headers
             .as_ref()
@@ -580,7 +621,21 @@ impl OpenAiProvider {
         mut payload: serde_json::Value,
         model_config: &ModelConfig,
     ) -> serde_json::Value {
-        if self.managed_qwen() && model_config.model_name == "local-gguf" {
+        if let Some(cap) = self.template_efforts() {
+            let effort = model_config
+                .request_param::<String>("thinking_effort")
+                .filter(|v| cap.values.iter().any(|o| o.value == *v))
+                .or(cap.current)
+                .unwrap_or_default();
+            if cap.values.iter().any(|o| o.value == "off") {
+                payload["chat_template_kwargs"]["enable_thinking"] = json!(effort != "off");
+            }
+            payload["chat_template_kwargs"]["reasoning_effort"] =
+                json!(if effort == "off" { "none" } else { &effort });
+            if let Some(obj) = payload.as_object_mut() {
+                obj.remove("reasoning_effort");
+            }
+        } else if self.managed_qwen() && model_config.model_name == "local-gguf" {
             // Map only the Qwen template's native levels; numeric budget remains separate.
             {
                 let effort = model_config
@@ -826,6 +881,9 @@ impl ProviderDescriptor for OpenAiProvider {
 #[async_trait]
 impl Provider for OpenAiProvider {
     fn thinking_effort_support(&self) -> ThinkingEffortSupport {
+        if let Some(cap) = self.template_efforts() {
+            return ThinkingEffortSupport::Options(cap);
+        }
         if !self.managed_qwen() {
             return ThinkingEffortSupport::Unspecified;
         }
@@ -871,6 +929,15 @@ impl Provider for OpenAiProvider {
         _session_id: &str,
         value: &str,
     ) -> Result<bool, ProviderError> {
+        if let Some(cap) = self.template_efforts() {
+            if !cap.values.iter().any(|o| o.value == value) {
+                return Err(ProviderError::InvalidValue(
+                    "Unsupported GGUF reasoning effort".into(),
+                ));
+            }
+            // Persist the exact label instead of converting through ThinkingEffort.
+            return Ok(true);
+        }
         if self.managed_qwen()
             && !if self.managed_qwen_native_effort() {
                 ["off", "low", "medium", "high", "max"].contains(&value)
@@ -1242,6 +1309,42 @@ mod tests {
     use super::*;
     use crate::api_client::AuthMethod;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn managed_template_effort_preserves_native_labels() {
+        let mut provider = make_provider("custom-managed");
+        provider.custom_headers = Some(HashMap::from([
+            ("X-Local-AI-Managed-GGUF".into(), "1".into()),
+            (
+                "X-Local-AI-Managed-Template".into(),
+                "gguf-effort-v1".into(),
+            ),
+            (
+                "X-Local-AI-Reasoning-Efforts".into(),
+                "minimal,low,high,xhigh,max".into(),
+            ),
+            ("X-Local-AI-Reasoning-Toggle".into(), "1".into()),
+        ]));
+        assert!(provider
+            .set_thinking_effort("test", "medium")
+            .await
+            .is_err());
+        for value in ["minimal", "xhigh", "max", "off"] {
+            assert!(provider.set_thinking_effort("test", value).await.unwrap());
+            let config = ModelConfig::new("local-gguf").with_merged_request_params(HashMap::from(
+                [("thinking_effort".into(), json!(value))],
+            ));
+            let body = provider.sanitize_request_for_compat(json!({}), &config);
+            assert_eq!(
+                body["chat_template_kwargs"]["reasoning_effort"],
+                if value == "off" { "none" } else { value }
+            );
+            assert_eq!(
+                body["chat_template_kwargs"]["enable_thinking"],
+                value != "off"
+            );
+        }
+    }
 
     #[test]
     fn managed_qwen_transport_preserves_vision_and_maps_real_thinking_controls() {
