@@ -52,6 +52,14 @@ const PAGE = `<!doctype html><html><head><title>Smoke Page</title><style>
   <h2>Chart</h2>
   <canvas id="chart" width="240" height="160"></canvas>
 </article>
+<style>html{scroll-behavior:smooth}body{min-height:5000px}</style>
+<script>
+  // Simulate Chromium waiting indefinitely for compositor frames after scrolling.
+  for (const name of ['scrollTo', 'scrollBy']) {
+    const scroll = window[name].bind(window);
+    window[name] = (...args) => { scroll(...args); return new Promise(() => {}); };
+  }
+</script>
 </body></html>`;
 
 const pageServer = createServer((req, res) => {
@@ -251,6 +259,12 @@ let sawState = false;
   check('sse frames received', frames >= 2, `frames=${frames}`);
   check('sse meta', sawMeta);
   check('sse state', sawState);
+}
+
+for (const [args, expected] of [[{ y: 2400 }, 2400], [{ dy: 230 }, 2630], [{ x: 0, y: 2300 }, 2300]]) {
+  const result = await mcp('tools/call', { name: 'browser_scroll', arguments: { conversation_id: conv, ...args } }, expected);
+  const position = await api('/control/scroll', undefined, 'GET');
+  check('scroll to ' + expected, result.body?.result?.content?.[0]?.text === 'ok: scrolled to (0, ' + expected + ')' && position.json?.scrollY === expected);
 }
 
 console.log('\n— chat isolation —');

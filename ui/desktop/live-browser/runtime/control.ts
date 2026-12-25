@@ -1,3 +1,5 @@
+// Modified for Local AI Desktop: bounded instant scrolling.
+import { scrollPage } from './scroll';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { EventEmitter } from 'node:events';
 import type { BrowserManager } from './browser';
@@ -629,7 +631,7 @@ export class LadControlServer {
             typeof body.x === 'number' &&
             typeof body.y === 'number'
           ) {
-            await page.evaluate(([sx, sy]) => window.scrollTo(sx, sy), [body.x!, body.y!]);
+            await scrollPage(async () => page, false, body.x, body.y);
             json(res, 200, { ok: true, summary: `scrolled to ${body.x},${body.y}` });
           } else {
             json(res, 400, { ok: false, error: 'unknown-action' });

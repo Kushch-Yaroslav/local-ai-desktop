@@ -1,3 +1,5 @@
+// Modified for Local AI Desktop: bounded instant scrolling.
+import { scrollPage } from './scroll';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -392,7 +394,7 @@ export function createLiveBrowserMcpServer(ctx: LadMcpContext): McpServer {
     'browser_scroll',
     {
       title: 'Scroll',
-      description: 'Scroll the page to absolute CSS coordinates or by a delta.',
+      description: 'Scroll to x and/or y, or by dx and/or dy in CSS pixels. Omitted axes are unchanged.',
       inputSchema: {
         conversation_id: z.string().min(1),
         x: z.number().min(0).max(1000000).optional().describe('Absolute viewport CSS x'),
@@ -402,19 +404,17 @@ export function createLiveBrowserMcpServer(ctx: LadMcpContext): McpServer {
       },
     },
     async ({ conversation_id, x, y, dx, dy }) => {
-      const conversationId = await target({ conversation_id });
-      const page = ctx.manager.pageOf(conversationId);
-      if (!page) return errorResult('no live page');
+      const absolute = x !== undefined || y !== undefined;
+      const relative = dx !== undefined || dy !== undefined;
+      if (absolute === relative) return errorResult('provide x or y, or dx or dy, without mixing modes');
       try {
-        if (typeof x === 'number' && typeof y === 'number') {
-          await page.evaluate(([sx, sy]) => window.scrollTo(sx, sy), [x, y]);
-          return textResult(`ok: scrolled to (${x}, ${y})`);
-        }
-        if (typeof dx === 'number' && typeof dy === 'number') {
-          await page.evaluate(([ddx, ddy]) => window.scrollBy(ddx, ddy), [dx, dy]);
-          return textResult(`ok: scrolled by (${dx}, ${dy})`);
-        }
-        return errorResult('provide x/y or dx/dy');
+        const position = await scrollPage(
+          async () => ctx.manager.pageOf(await target({ conversation_id })),
+          relative,
+          relative ? dx : x,
+          relative ? dy : y
+        );
+        return textResult(`ok: scrolled to (${position.x}, ${position.y})`);
       } catch (error) {
         return errorResult(error instanceof Error ? error.message : String(error));
       }

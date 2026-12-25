@@ -105,9 +105,9 @@ export async function ensureLiveBrowserExtension(endpoint: { url: string; token:
       }
       return; // already registered for this endpoint
     }
-    // Runtime restarted with a new port (or replaced by another type):
-    // drop the stale registration and re-add below.
-    if (entry.configKey) {
+    // Local AI Desktop: configExtensionsAdd upserts the canonical key. Removing it
+    // first lets concurrent session loads see a temporarily missing browser.
+    if (entry.configKey && entry.configKey !== LIVE_BROWSER_EXTENSION_NAME) {
       await removeConfigExtension(entry.configKey);
     }
   }

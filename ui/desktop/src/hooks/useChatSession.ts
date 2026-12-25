@@ -383,6 +383,7 @@ export function useChatSession({
   }, [acpSnapshot?.notifications]);
 
   return {
+    liveBrowserUsed: acpSnapshot?.liveBrowserUsed,
     sessionLoadError,
     messages,
     session,

@@ -2,7 +2,7 @@
   "name": "local-ai-desktop-app",
   "productName": "Local AI Desktop",
   "desktopName": "local-ai-desktop.desktop",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Local AI Desktop — independent desktop AI agent",
   "engines": {
     "node": "^24.10.0",

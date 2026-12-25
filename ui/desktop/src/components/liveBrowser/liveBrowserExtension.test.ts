@@ -15,3 +15,10 @@ it('leaves unchanged Host registration intact when URI and key match',async()=>{
  await ensureLiveBrowserExtension({url:'http://127.0.0.1:1234',token:'same-fixture'});
  expect(calls.add).not.toHaveBeenCalled();expect(calls.remove).not.toHaveBeenCalled();
 });
+it('upserts the managed config without leaving a gap between removal and registration',async()=>{
+ const name='local-ai-live-browser';
+ calls.get.mockResolvedValue({extensions:[{type:'streamable_http',name,uri:'http://127.0.0.1:33199/mcp',enabled:true,configKey:name}]});
+ await ensureLiveBrowserExtension({url:'http://127.0.0.1:39171',token:'new-fixture'});
+ expect(calls.remove).not.toHaveBeenCalled();
+ expect(calls.add).toHaveBeenCalledWith(expect.objectContaining({uri:'http://127.0.0.1:39171/mcp'}),true);
+});

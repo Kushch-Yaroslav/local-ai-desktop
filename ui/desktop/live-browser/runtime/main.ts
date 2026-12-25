@@ -59,7 +59,14 @@ async function main(): Promise<void> {
 
   const { port: boundPort } = await control.listen(port);
 
+  // Local AI Desktop: the Electron parent can exit before its child logs shutdown.
+  // Never send a broken-pipe error back through the same closed logging pipe.
+  if (env.LAD_LB_NATIVE_ENDPOINT) {
+    process.stdout.on('error', () => process.exit(0));
+    process.stdout.on('close', () => process.exit(0));
+  }
   const shutdown = async (signal: string) => {
+    setTimeout(() => process.exit(0), 3000).unref();
     log(`shutting down (${signal})`);
     try {
       control.close();

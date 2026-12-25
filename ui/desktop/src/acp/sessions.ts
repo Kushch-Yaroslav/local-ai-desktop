@@ -14,7 +14,7 @@ import {
 } from '@agentclientprotocol/sdk';
 import type { GooseExtension, SessionExportFormat } from '@aaif/goose-acp-client';
 import { getAcpClient } from './acpConnection';
-import { prepareHostBrowserBinding } from './hostBrowserBinding';
+import { prepareHostBrowserBinding, restoredBrowserServers } from './hostBrowserBinding';
 import { isWindowsHostToolsSession, lanSessionMcpServers } from './lanSessionTools';
 import type { ExtensionLoadResult } from '../types/extensions';
 import type { Session } from '../types/session';
@@ -325,7 +325,6 @@ export async function acpGetSessionListItem(sessionId: string): Promise<SessionL
 }
 
 export async function acpLoadSession(sessionId: string): Promise<AcpLoadSessionResult> {
-  await prepareHostBrowserBinding();
   const pendingLoad = inFlightSessionLoads.get(sessionId);
   if (pendingLoad) {
     return pendingLoad;
@@ -352,6 +351,9 @@ async function loadAcpSession(sessionId: string): Promise<AcpLoadSessionResult> 
   const modeRevision = getSessionModeRevision(sessionId);
   const initialSessionInfoResponse = await client.goose.sessionInfo_unstable({ sessionId });
   const initialSessionInfo = initialSessionInfoResponse.session;
+  if (!isExternalBackendWindow() && !isRemoteArchiveOnlyWindow()) {
+    mcpServers.push(...(await restoredBrowserServers(sessionId)));
+  }
   const response = await client.connection.agent.request(methods.agent.session.load, {
     sessionId,
     cwd: initialSessionInfo.cwd,

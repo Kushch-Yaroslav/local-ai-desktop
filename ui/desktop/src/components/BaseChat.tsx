@@ -219,6 +219,7 @@ export default function BaseChat({
 
   const {
     session,
+    liveBrowserUsed,
     messages,
     chatState,
     progressMessage,
@@ -253,6 +254,21 @@ export default function BaseChat({
 
   const sessionLoaded = session !== undefined;
   const isSubagentSession = session?.session_type === 'sub_agent';
+  const revealedBrowser = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isActiveSession || !sessionLoaded || isSubagentSession || !liveBrowserUsed) return;
+    if (revealedBrowser.current.has(sessionId)) return;
+    revealedBrowser.current.add(sessionId);
+    const key = browserUIStorageKey(sessionId) + '-revealed';
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, '1');
+    } catch {
+      // The in-memory guard still respects a manual close without storage.
+    }
+    setBrowserMode((mode) => (mode === 'chatOnly' ? 'split' : mode));
+  }, [isActiveSession, sessionLoaded, isSubagentSession, liveBrowserUsed, sessionId]);
+
   const liveVoiceChatBusy = chatState !== ChatState.Idle;
 
   useEffect(() => {

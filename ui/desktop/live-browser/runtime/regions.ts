@@ -1,3 +1,5 @@
+// Modified for Local AI Desktop: bounded instant scrolling.
+import { scrollPage } from './scroll';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { textFit } from './verification';
 import type { LadSourceRevision, LadVerification, LadVisualEvidence } from '../shared/types';
@@ -565,10 +567,11 @@ export class RegionService {
     }
     if (projection.selector) await page.locator(projection.selector).scrollIntoViewIfNeeded();
     else
-      await page.evaluate(
-        (rect) =>
-          window.scrollTo({ top: Math.max(0, rect.y - 60), left: Math.max(0, rect.x - 60) }),
-        region.rect
+      await scrollPage(
+        async () => page,
+        false,
+        Math.max(0, region.rect.x - 60),
+        Math.max(0, region.rect.y - 60)
       );
     const state = await this.stateOf(conversationId);
     this.displayState.set(conversationId, {

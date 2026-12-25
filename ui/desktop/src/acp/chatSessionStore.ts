@@ -12,12 +12,13 @@ import {
   type AcpSessionNotificationAdapter,
 } from './sessionNotificationAdapter';
 import type { ElicitationStatus } from './adapter/elicitations';
-import { cloneMessage } from './adapter/shared';
+import { cloneMessage, toolIdentity } from './adapter/shared';
 import type { AcpElicitationRequest } from './elicitationRequests';
 import type { AcpPermissionRequest } from './permissionRequestTypes';
 import { scheduleRemoteSessionArchiveSave } from '../remoteSessionArchive';
 
 export interface AcpChatSessionSnapshot {
+  liveBrowserUsed?: boolean;
   session: Session | undefined;
   messages: Message[];
   tokenState: TokenState;
@@ -476,6 +477,14 @@ function createAcpChatSessionStoreInternal(): AcpChatSessionStoreInternal {
     if (shouldClearProgressMessage(notification)) {
       entry.progressMessage = undefined;
     }
+    // Local AI Desktop: only new calls should reveal the panel, never history replay.
+    if (entry.chatState !== ChatState.LoadingConversation && notification.update.sessionUpdate === 'tool_call') {
+      const { toolName, extensionName } = toolIdentity(notification.update);
+      if (extensionName === 'local-ai-live-browser' ||
+          (toolName ?? notification.update.title).startsWith('local-ai-live-browser__browser_')) {
+        entry.liveBrowserUsed = true;
+      }
+    }
     const changes = entry.adapter.apply(notification);
     // Session-load replay fast path: messages accumulate inside the adapter
     // and are materialized once in finishSessionLoad. Copying them into the
@@ -790,6 +799,7 @@ function snapshotFromEntry(entry: StoreEntry): AcpChatSessionSnapshot {
   return {
     session: entry.session,
     messages: cloneMessages(entry.messages),
+    liveBrowserUsed: entry.liveBrowserUsed,
     tokenState: { ...entry.tokenState },
     notifications: [...entry.notifications],
     progressMessage: entry.progressMessage,

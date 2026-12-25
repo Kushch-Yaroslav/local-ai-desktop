@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: check Live Browser activity on replay.
 import type { RequestPermissionRequest, SessionNotification } from '@agentclientprotocol/sdk';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -188,6 +189,27 @@ describe('acpChatSessionStore', () => {
       acpChatSessionActions.deleteSnapshot(id);
     }
     sessionIds.clear();
+  });
+
+  it('signals Live Browser use only on a new call in its own chat', () => {
+    const id = sessionId('browser');
+    const call = (toolCallId: string, toolName: string) =>
+      acpChatSessionActions.applyAcpSessionNotification({
+        sessionId: id,
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId,
+          title: 'Scroll',
+          _meta: { goose: { toolCall: { toolName } } },
+        },
+      });
+    const name = 'local-ai-live-browser__browser_scroll';
+    acpChatSessionActions.startSessionLoad(id);
+    call('old', name);
+    expect(acpChatSessionActions.finishSessionLoad(id, session(id)).liveBrowserUsed).toBeFalsy();
+    expect(call('other', 'shell').liveBrowserUsed).toBeFalsy();
+    expect(call('new', name).liveBrowserUsed).toBe(true);
+    expect(acpChatSessionStore.getSnapshot(sessionId('other'))?.liveBrowserUsed).toBeFalsy();
   });
 
   it('finishes session load with session metadata', () => {

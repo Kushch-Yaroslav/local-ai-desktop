@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: expose live browser activity.
 import type { ChatState } from '../types/chatState';
 import type { TokenState } from '../types/chat';
 import type { ImageData, Message, NotificationEvent, UserInput } from '../types/message';
@@ -10,6 +11,7 @@ export interface UseChatSessionParams {
 }
 
 export interface UseChatSessionResult {
+  liveBrowserUsed?: boolean;
   session?: Session;
   messages: Message[];
   chatState: ChatState;
