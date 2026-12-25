@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "最小"
+  },
+  "generation.advanced": {
+    "defaultMessage": "高级设置"
+  },
+  "generation.agentic": {
+    "defaultMessage": "智能体"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "防循环"
+  },
+  "generation.applied": {
+    "defaultMessage": "已应用"
+  },
+  "generation.apply": {
+    "defaultMessage": "应用"
+  },
+  "generation.balanced": {
+    "defaultMessage": "均衡"
+  },
+  "generation.busy": {
+    "defaultMessage": "生成设置已保存，当前生成不受影响。新设置将在下次请求时生效。"
+  },
+  "generation.creative": {
+    "defaultMessage": "创意"
+  },
+  "generation.custom": {
+    "defaultMessage": "自定义"
+  },
+  "generation.default": {
+    "defaultMessage": "模型默认"
+  },
+  "generation.description": {
+    "defaultMessage": "不注入应用身份和额外环境信息。仅适用于新会话。"
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "不受惩罚的重复长度。"
+  },
+  "generation.dry_base": {
+    "defaultMessage": "底数越大，对长重复序列的惩罚越强。"
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "抑制重复序列的强度。设为零可关闭 DRY。"
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "检查最近多少个词元中的重复序列。"
+  },
+  "generation.duplicate": {
+    "defaultMessage": "复制"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "导出 JSON"
+  },
+  "generation.failure": {
+    "defaultMessage": "无法加载或保存设置。"
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "每次出现时增加惩罚。"
+  },
+  "generation.hint": {
+    "defaultMessage": "仅显示支持的参数。留空使用模型默认值。"
+  },
+  "generation.importJson": {
+    "defaultMessage": "导入 JSON"
+  },
+  "generation.invalid": {
+    "defaultMessage": "请检查参数并使用唯一的预设名称。"
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "DRY 允许长度"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY 底数"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY 倍率"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY 检测窗口"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "频率惩罚"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "最大输出词元数"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "存在惩罚"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "重复检测窗口"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "重复惩罚"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "随机种子"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "温度"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "限制回答长度，不超过剩余上下文。"
+  },
+  "generation.min_p": {
+    "defaultMessage": "相对于最高概率的筛选阈值。"
+  },
+  "generation.name": {
+    "defaultMessage": "预设名称"
+  },
+  "generation.native": {
+    "defaultMessage": "模型原生模式"
+  },
+  "generation.precise": {
+    "defaultMessage": "精确"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "惩罚已出现的词元。"
+  },
+  "generation.preset": {
+    "defaultMessage": "预设"
+  },
+  "generation.presets": {
+    "defaultMessage": "我的预设"
+  },
+  "generation.remove": {
+    "defaultMessage": "删除"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "检查最近多少个词元是否重复。"
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "大于 1 时减少重复。"
+  },
+  "generation.reset": {
+    "defaultMessage": "重置"
+  },
+  "generation.save": {
+    "defaultMessage": "保存"
+  },
+  "generation.saved": {
+    "defaultMessage": "生成设置已保存，将在下次请求时生效。"
+  },
+  "generation.seed": {
+    "defaultMessage": "设置初始随机值以便复现采样。"
+  },
+  "generation.temperature": {
+    "defaultMessage": "值越大，随机性越高。"
+  },
+  "generation.title": {
+    "defaultMessage": "生成设置"
+  },
+  "generation.top_k": {
+    "defaultMessage": "保留概率最高的 K 个词元。"
+  },
+  "generation.top_p": {
+    "defaultMessage": "限制候选词元的累计概率。"
+  },
+  "generation.unsupported": {
+    "defaultMessage": "提供商不支持"
+  },
+  "generation.update": {
+    "defaultMessage": "更新"
   }
 }

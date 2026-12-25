@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use crate::api_client::{AuthMethod, TlsConfig};
 use crate::base::ProviderDescriptor;
 use crate::declarative::{DeclarativeProviderConfig, KeyResolver};
@@ -367,6 +368,17 @@ impl ProviderDescriptor for AnthropicProvider {
 
 #[async_trait]
 impl Provider for AnthropicProvider {
+    fn sampling_backend(&self, model: &ModelConfig) -> crate::base::SamplingBackend {
+        use crate::base::SamplingBackend::*;
+        if crate::formats::anthropic::model_supports_temperature(self.get_name(), model)
+            && !model.is_reasoning_model()
+        {
+            Anthropic
+        } else {
+            OutputOnly
+        }
+    }
+
     fn get_name(&self) -> &str {
         &self.name
     }

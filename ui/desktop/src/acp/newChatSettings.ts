@@ -5,8 +5,32 @@ import { getAcpClient } from './acpConnection';
 import type { GooseMode, Session } from '../types/session';
 import type { ThinkingEffort } from '../types/providers';
 import { acpChatSessionActions } from './chatSessionStore';
-export interface NewChatSettings { mode?: GooseMode; effort?: ThinkingEffort; budget?: number }
-export async function configureNewChatSession(session: Session, settings: NewChatSettings): Promise<Session> {
+import { generationRequest, valid, type Generation, type Field } from '../components/generation';
+
+export interface NewChatSettings {
+  mode?: GooseMode;
+  effort?: ThinkingEffort;
+  budget?: number;
+  generation?: Generation;
+}
+
+export async function configureNewChatSession(
+  session: Session,
+  settings: NewChatSettings,
+  onUnsupportedGeneration?: (fields: Field[]) => void
+): Promise<Session> {
+  if (settings.generation) {
+    const { ranges } = await generationRequest(session.id);
+    const { preset, values } = settings.generation;
+    const compatible = Object.fromEntries(
+      Object.entries(values).filter(([key, value]) => valid({ [key]: value }, ranges))
+    );
+    const skipped = (Object.keys(values) as Field[]).filter((key) => !Object.hasOwn(compatible, key));
+    if (Object.keys(compatible).length > 0 || preset === 'default') {
+      await generationRequest(session.id, { preset, values: compatible });
+    }
+    if (skipped.length) onUnsupportedGeneration?.(skipped);
+  }
   if (!settings.mode && !settings.effort && settings.budget === undefined) return { ...session, goose_mode: getSessionConfiguration(session.id)?.mode ?? session.goose_mode };
   const advertised = getSessionConfiguration(session.id)?.efforts;
   if (settings.effort && advertised && !advertised.includes(settings.effort)) throw new Error(`Unsupported thinking effort: ${settings.effort}`);

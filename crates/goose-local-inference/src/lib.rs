@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 pub mod config_resolver;
 #[cfg(feature = "hf-hub")]
 pub use goose_download_manager as download_manager;
@@ -479,7 +480,10 @@ fn build_openai_messages_json(
 ) -> String {
     use goose_provider_types::formats::openai::format_messages;
 
-    let mut arr: Vec<Value> = vec![json!({"role": "system", "content": system})];
+    let mut arr: Vec<Value> = Vec::new();
+    if !system.is_empty() {
+        arr.push(json!({"role": "system", "content": system}));
+    }
     arr.extend(format_messages(messages, &ImageFormat::OpenAi));
     strip_image_parts_from_messages(&mut arr);
     if let Some(marker) = media_marker {
@@ -493,7 +497,10 @@ fn build_openai_text_messages_json(
     messages: &[Message],
     media_marker: Option<&str>,
 ) -> String {
-    let mut arr: Vec<Value> = vec![json!({"role": "system", "content": system})];
+    let mut arr: Vec<Value> = Vec::new();
+    if !system.is_empty() {
+        arr.push(json!({"role": "system", "content": system}));
+    }
     arr.extend(messages.iter().filter_map(|m| {
         let content = extract_text_content(m);
         if content.trim().is_empty() {
@@ -742,6 +749,31 @@ impl ProviderDescriptor for LocalInferenceProvider {
 
 #[async_trait]
 impl Provider for LocalInferenceProvider {
+    fn sampling_backend(&self, model: &ModelConfig) -> goose_provider_types::base::SamplingBackend {
+        use goose_provider_types::base::SamplingBackend::*;
+        if explicit_model_path(&model.model_name)
+            .ok()
+            .flatten()
+            .is_some_and(|m| m.backend_id != LLAMACPP_BACKEND_ID)
+        {
+            return Temperature;
+        }
+        match config_resolver::model_settings(&model.model_name) {
+            Ok(settings)
+                if matches!(
+                    settings.sampling,
+                    crate::model::SamplingConfig::Temperature { .. }
+                ) && settings
+                    .backend_id
+                    .as_deref()
+                    .is_none_or(|id| id == LLAMACPP_BACKEND_ID) =>
+            {
+                Embedded
+            }
+            _ => OutputOnly,
+        }
+    }
+
     fn get_name(&self) -> &str {
         &self.name
     }
@@ -823,6 +855,7 @@ impl Provider for LocalInferenceProvider {
         let model_arc = model_slot.clone();
         let backend = backend.clone();
         let model_name = model_config.model_name.clone();
+        let request_config = model_config.clone();
         let temperature = model_config.temperature;
         let max_tokens = model_config.max_tokens;
         let context_limit = model_context_limit;
@@ -997,7 +1030,14 @@ impl Provider for LocalInferenceProvider {
 
                 let message_id = Uuid::new_v4().to_string();
 
+                let mut settings = settings;
+                if request_config.request_param("local_sampling_override") == Some(true) {
+                    apply_sampling(&mut settings, &request_config);
+                }
                 let request = backend::LocalGenerationRequest {
+                    native_mode: request_config
+                        .request_param("local_native_mode")
+                        .unwrap_or(false),
                     model_name,
                     system: &system,
                     messages: &messages,
@@ -1129,6 +1169,81 @@ mod tests {
                 extract_text_content(&message),
                 format!("```{name}\n{arguments}\n```")
             );
+        }
+    }
+}
+
+// Overlay only after resolving the loaded model. No change to its key or load settings.
+fn apply_sampling(settings: &mut model::ModelSettings, config: &ModelConfig) {
+    if let Some(max) = config.max_tokens.filter(|n| *n > 0) {
+        settings.max_output_tokens = Some(
+            settings
+                .max_output_tokens
+                .unwrap_or(usize::MAX)
+                .min(max as usize),
+        );
+    }
+    if let model::SamplingConfig::Temperature {
+        temperature,
+        top_k,
+        top_p,
+        min_p,
+        seed,
+    } = &mut settings.sampling
+    {
+        *temperature = config.temperature.unwrap_or(*temperature);
+        *top_k = config.request_param("top_k").unwrap_or(*top_k);
+        *top_p = config.request_param("top_p").unwrap_or(*top_p);
+        *min_p = config.request_param("min_p").unwrap_or(*min_p);
+        *seed = config.request_param("seed").or(*seed);
+    }
+    settings.repeat_last_n = config
+        .request_param("repeat_last_n")
+        .unwrap_or(settings.repeat_last_n);
+    settings.repeat_penalty = config
+        .request_param("repeat_penalty")
+        .unwrap_or(settings.repeat_penalty);
+    settings.frequency_penalty = config
+        .request_param("frequency_penalty")
+        .unwrap_or(settings.frequency_penalty);
+    settings.presence_penalty = config
+        .request_param("presence_penalty")
+        .unwrap_or(settings.presence_penalty);
+}
+
+#[cfg(test)]
+mod generation_settings {
+    use super::*;
+    #[test]
+    fn request_sampling_and_empty_system_leave_model_untouched() {
+        let original = model::ModelSettings::default();
+        let mut copy = original.clone();
+        let config = ModelConfig::new("test")
+            .with_temperature(Some(0.25))
+            .with_max_tokens(Some(64))
+            .with_merged_request_params(HashMap::from([
+                ("top_k".into(), Value::from(21)),
+                ("repeat_penalty".into(), Value::from(1.15)),
+            ]));
+        apply_sampling(&mut copy, &config);
+        assert!(matches!(
+            copy.sampling,
+            model::SamplingConfig::Temperature {
+                temperature: 0.25,
+                top_k: 21,
+                ..
+            }
+        ));
+        assert_eq!(copy.max_output_tokens, Some(64));
+        assert_eq!(copy.repeat_penalty, 1.15);
+        assert_eq!(original.chat_template, copy.chat_template);
+        assert_eq!(original.context_size, copy.context_size);
+        assert_ne!(original.max_output_tokens, copy.max_output_tokens);
+        let messages = [Message::user().with_text("test")];
+        for build in [build_openai_messages_json, build_openai_text_messages_json] {
+            let result: Value = serde_json::from_str(&build("", &messages, None)).unwrap();
+            assert_eq!(result.as_array().unwrap().len(), 1);
+            assert_eq!(result[0]["role"], "user");
         }
     }
 }

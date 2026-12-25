@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 // Modified for Local AI Desktop: persistent knowledge graphs.
 // Modified for Local AI Desktop: source revision scoped to explicit chat project.
 use super::*;
@@ -12,6 +13,27 @@ impl AcpConnection {
         params: serde_json::Value,
     ) -> Result<serde_json::Value, agent_client_protocol::Error> {
         let result = async {
+            if method == "_local_ai/generation" {
+                let req: crate::session::generation::Request =
+                    serde_json::from_value(params).internal_err()?;
+                let provider = self
+                    .services
+                    .provider(&req.session_id)
+                    .await
+                    .internal_err()?;
+                let model = self
+                    .services
+                    .model_config_for_session(&req.session_id)
+                    .await
+                    .internal_err()?;
+                return crate::session::generation::manage(
+                    &self.services.session_manager,
+                    req,
+                    provider.sampling_backend(&model),
+                )
+                .await
+                .internal_err();
+            }
             if method == "_local_ai/knowledge_graph" {
                 return crate::session::knowledge_graph::manage(
                     &self.services.session_manager,

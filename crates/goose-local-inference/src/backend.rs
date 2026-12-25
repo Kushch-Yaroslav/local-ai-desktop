@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use rmcp::model::Tool;
 use std::any::Any;
 
@@ -15,6 +16,7 @@ pub(super) trait BackendLoadedModel: Send {
 #[cfg_attr(not(feature = "mlx"), allow(dead_code))]
 pub(super) struct LocalGenerationRequest<'a> {
     pub model_name: String,
+    pub native_mode: bool,
     pub system: &'a str,
     pub messages: &'a [Message],
     pub tools: &'a [Tool],

@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex as StdMutex};
 
@@ -205,6 +206,7 @@ impl TestPipeline {
                 },
                 cancel,
                 services.runtime.steer_queue(&self.session_id),
+                Default::default(),
             )
             .await
     }
@@ -1279,4 +1281,62 @@ pub(super) async fn run_machine(pipeline: &TestPipeline) -> Result<Vec<AgentEven
         events.push(event);
     }
     Ok(events)
+}
+
+#[tokio::test]
+async fn generation_settings_snapshot_across_tool_loop() -> Result<()> {
+    use super::calculator_extension::{value, ADD};
+    use futures::TryStreamExt;
+    use serde_json::json;
+    let (pipeline, api) = test_pipeline().await?;
+    let pipeline = pipeline.with_model("test-chat-model").await;
+    let services = pipeline.services().await;
+    let id = &pipeline.session_id;
+    let sm = &pipeline.session_manager;
+    sm.update(id)
+        .session_type(SessionType::User)
+        .apply()
+        .await?;
+    sm.set_extension_value(id, "native_mode", "v1", json!(true))
+        .await?;
+    sm.set_extension_value(
+        id,
+        "generation",
+        "v1",
+        json!({"preset":"custom","values":{"temperature":0.25}}),
+    )
+    .await?;
+    api.on("add one").call(ADD, value(1));
+    api.on("result: 1").reply("done");
+    api.on("next request").reply("next");
+    let config = crate::agents::SessionConfig {
+        id: id.clone(),
+        schedule_id: None,
+        max_turns: Some(6),
+    };
+    let stream = services
+        .reply(Message::user().with_text("add one"), config.clone(), None)
+        .await?;
+    sm.set_extension_value(
+        id,
+        "generation",
+        "v1",
+        json!({"preset":"custom","values":{"temperature":0.75}}),
+    )
+    .await?;
+    stream.try_collect::<Vec<_>>().await?;
+    assert_eq!(pipeline.calculator_total(), 1);
+    services
+        .reply(Message::user().with_text("next request"), config, None)
+        .await?
+        .try_collect::<Vec<_>>()
+        .await?;
+    let calls = api.calls();
+    assert_eq!(calls.len(), 3);
+    for (i, call) in calls.iter().enumerate() {
+        assert_eq!(call.temperature(), Some(if i == 2 { 0.75 } else { 0.25 }));
+        assert_eq!(call.messages()[0]["role"], "user");
+        assert!(call.advertises_tool(ADD));
+    }
+    Ok(())
 }

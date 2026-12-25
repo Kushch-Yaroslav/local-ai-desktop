@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -153,6 +154,7 @@ impl StateMachineServices {
                 CancellationToken::new(),
                 self.runtime.steer_queue(session_id),
                 extension_lease,
+                Default::default(),
             )
             .await;
         let input = machine
@@ -162,8 +164,11 @@ impl StateMachineServices {
             self.tool_inspection_manager
                 .apply_tool_annotations(&input.tools);
         }
-        let tools =
-            crate::agents::reply_parts::prepare_inference_tools(input.tools, code_execution_active);
+        let tools = if session.goose_mode == crate::config::GooseMode::Chat {
+            vec![]
+        } else {
+            crate::agents::reply_parts::prepare_inference_tools(input.tools, code_execution_active)
+        };
         let prompt = PromptManager::new().build_system_prompt_parts(
             &session,
             input.prompt_parts,
@@ -175,7 +180,7 @@ impl StateMachineServices {
             input.moim_parts,
             chrono::Local::now(),
         );
-        let toolshim = model_config.toolshim;
+        let toolshim = model_config.toolshim && !tools.is_empty();
 
         let mut system_prompt = prompt.join();
         if toolshim {
@@ -185,7 +190,9 @@ impl StateMachineServices {
         let mut messages = next_request_messages(&persisted);
         // The prompt that will follow is unknown, but the turn-context event
         // appended after it is not.
-        messages.extend(turn_context);
+        if !session.native_mode() {
+            messages.extend(turn_context);
+        }
         messages = enrich_unclaimed_tool_errors(&messages, &tools);
         let messages = Conversation::new_unvalidated(messages);
         let request_messages = merge_consecutive_messages_for_request(messages.messages().clone());

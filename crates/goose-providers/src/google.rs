@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use crate::api_client::{ApiClient, AuthMethod};
 use crate::base::MessageStream;
 use crate::conversation::message::Message;
@@ -108,6 +109,15 @@ impl crate::base::ProviderDescriptor for GoogleProvider {
 
 #[async_trait]
 impl Provider for GoogleProvider {
+    fn sampling_backend(&self, model: &ModelConfig) -> crate::base::SamplingBackend {
+        use crate::base::SamplingBackend::*;
+        if crate::formats::google::supports_temperature(model) {
+            Gemini
+        } else {
+            GeminiFixed
+        }
+    }
+
     fn get_name(&self) -> &str {
         &self.name
     }

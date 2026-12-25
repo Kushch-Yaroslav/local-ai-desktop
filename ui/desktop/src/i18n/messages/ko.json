@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "최소"
+  },
+  "generation.advanced": {
+    "defaultMessage": "고급 설정"
+  },
+  "generation.agentic": {
+    "defaultMessage": "에이전트용"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "반복 방지"
+  },
+  "generation.applied": {
+    "defaultMessage": "적용됨"
+  },
+  "generation.apply": {
+    "defaultMessage": "적용"
+  },
+  "generation.balanced": {
+    "defaultMessage": "균형"
+  },
+  "generation.busy": {
+    "defaultMessage": "생성 설정이 저장되었습니다. 현재 생성은 그대로 계속되며 다음 요청부터 적용됩니다."
+  },
+  "generation.creative": {
+    "defaultMessage": "창의적"
+  },
+  "generation.custom": {
+    "defaultMessage": "사용자 지정"
+  },
+  "generation.default": {
+    "defaultMessage": "모델 기본값"
+  },
+  "generation.description": {
+    "defaultMessage": "앱의 페르소나와 추가 환경 정보를 넣지 않습니다. 새 세션에만 적용됩니다."
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "페널티 없이 반복할 수 있는 길이입니다."
+  },
+  "generation.dry_base": {
+    "defaultMessage": "클수록 긴 반복을 더 강하게 억제합니다."
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "반복 구간을 억제하는 강도입니다. 0이면 꺼집니다."
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "반복 구간을 검사할 최근 토큰 수입니다."
+  },
+  "generation.duplicate": {
+    "defaultMessage": "복제"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "JSON 내보내기"
+  },
+  "generation.failure": {
+    "defaultMessage": "설정을 불러오거나 저장할 수 없습니다."
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "등장할 때마다 페널티를 늘립니다."
+  },
+  "generation.hint": {
+    "defaultMessage": "지원되는 항목만 표시합니다. 빈칸은 모델 기본값을 사용합니다."
+  },
+  "generation.importJson": {
+    "defaultMessage": "JSON 가져오기"
+  },
+  "generation.invalid": {
+    "defaultMessage": "값을 확인하고 고유한 이름을 사용하세요."
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "DRY 허용 길이"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY 밑수"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY 배율"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY 검사 범위"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "빈도 페널티"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "최대 출력 토큰"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "등장 페널티"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "반복 검사 범위"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "반복 페널티"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "시드"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "온도"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "남은 컨텍스트 내에서 응답 길이를 제한합니다."
+  },
+  "generation.min_p": {
+    "defaultMessage": "최고 확률 대비 비율로 후보를 제한합니다."
+  },
+  "generation.name": {
+    "defaultMessage": "프리셋 이름"
+  },
+  "generation.native": {
+    "defaultMessage": "모델 기본 모드"
+  },
+  "generation.precise": {
+    "defaultMessage": "정밀"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "이미 등장한 토큰을 억제합니다."
+  },
+  "generation.preset": {
+    "defaultMessage": "프리셋"
+  },
+  "generation.presets": {
+    "defaultMessage": "내 프리셋"
+  },
+  "generation.remove": {
+    "defaultMessage": "삭제"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "반복을 검사할 최근 토큰 수입니다."
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "1보다 크면 반복을 줄입니다."
+  },
+  "generation.reset": {
+    "defaultMessage": "초기화"
+  },
+  "generation.save": {
+    "defaultMessage": "저장"
+  },
+  "generation.saved": {
+    "defaultMessage": "생성 설정이 저장되었습니다. 다음 요청부터 적용됩니다."
+  },
+  "generation.seed": {
+    "defaultMessage": "재현 가능한 샘플링을 위한 난수 초기값입니다."
+  },
+  "generation.temperature": {
+    "defaultMessage": "높을수록 무작위성이 커집니다."
+  },
+  "generation.title": {
+    "defaultMessage": "생성 설정"
+  },
+  "generation.top_k": {
+    "defaultMessage": "확률이 높은 K개 토큰을 유지합니다."
+  },
+  "generation.top_p": {
+    "defaultMessage": "누적 확률로 후보를 제한합니다."
+  },
+  "generation.unsupported": {
+    "defaultMessage": "제공자가 지원하지 않음"
+  },
+  "generation.update": {
+    "defaultMessage": "업데이트"
   }
 }

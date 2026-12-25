@@ -1,7 +1,6 @@
 // Local AI Desktop: launch a STRATA model behind the managed OpenAI gateway.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { homedir } from 'node:os';
 import { getHardwareStats } from './contextDiscovery/contextHardware';
 import type { GgufProfile } from './ggufTypes';
 
@@ -11,8 +10,7 @@ export const bundledStrataConfig = windows
   ? path.join(windowsRuntime, 'qwen4-q6.json')
   : undefined;
 export const bundledStrataId = 'strata-windows-qwen4-q6';
-const engineRoot = process.env.LOCAL_AI_DESKTOP_STRATA_ROOT ??
-  path.join(homedir(), '.local', 'share', 'strata');
+const engineRoot = '/media/yaroslav/01D9B3596C5596B0/Linux/STRATA-v0.2.26';
 export const strataPython = windows ? path.join(windowsRuntime, 'control/python/python.exe')
   : path.join(engineRoot, 'runtime/venv/bin/python');
 const cli = windows ? path.join(windowsRuntime, 'control/strata.py')

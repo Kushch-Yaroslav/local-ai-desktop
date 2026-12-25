@@ -473,6 +473,35 @@
   display: block !important;
 }
 
+/* Modified for Local AI Desktop: keep the conversation scrollbar easy to find. */
+.chat-scroll-area > [data-orientation='vertical'] {
+  z-index: 20;
+  width: 14px;
+  padding: 2px;
+  border: 0;
+  background-color: #dbeafe;
+}
+
+.chat-scroll-area > [data-orientation='vertical'] > div {
+  background-color: #1e40af;
+}
+
+.chat-scroll-area > [data-orientation='vertical'] > div:hover {
+  background-color: #172554;
+}
+
+.dark .chat-scroll-area > [data-orientation='vertical'] {
+  background-color: #172554;
+}
+
+.dark .chat-scroll-area > [data-orientation='vertical'] > div {
+  background-color: #7dd3fc;
+}
+
+.dark .chat-scroll-area > [data-orientation='vertical'] > div:hover {
+  background-color: #bae6fd;
+}
+
 /* Native scrollbar styling */
 * {
   scrollbar-width: auto;

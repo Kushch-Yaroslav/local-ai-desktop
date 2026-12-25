@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.4 — 2026-12-25
+
+- Local CPU embeddings for knowledge graphs, with semantic search, related-note suggestions, and automatic startup for graphs with indexing enabled.
+- Per-chat generation presets and sampling controls, including configuration before loading a model.
+- Optional Native Model Mode for new sessions, plus Aion GGUF support and a Relic tool-template compatibility fix.
+
+See the [v0.4.4 notes](docs/releases/v0.4.4.md).
+
 ## v0.4.3 — 2026-12-22
 
 - Persistent, shared knowledge graphs with automatic research checkpoints, six note types, and interactive graph navigation.

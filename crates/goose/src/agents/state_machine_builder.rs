@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
@@ -23,6 +24,7 @@ use crate::session::{Session, SessionManager};
 use crate::tool_inspection::ToolInspectionManager;
 
 pub(crate) struct StateMachineConfig<'a> {
+    pub(crate) generation: crate::session::generation::TurnInference,
     pub(crate) provider: Arc<dyn Provider>,
     pub(crate) model_config: ModelConfig,
     pub(crate) context_limit: usize,
@@ -48,6 +50,7 @@ pub(crate) fn build_state_machine(
     config: StateMachineConfig<'_>,
 ) -> StateMachine<'_, Session, GooseEffect> {
     let StateMachineConfig {
+        generation,
         provider,
         model_config,
         context_limit,
@@ -130,7 +133,8 @@ pub(crate) fn build_state_machine(
         context_limit,
     };
     let status_operation = Arc::new(StatusOperation::new(provider.clone(), model_config.clone()));
-    let inference_provider = Arc::new(GooseInferenceProvider::new(provider));
+    let inference_provider =
+        Arc::new(GooseInferenceProvider::new(provider).with_generation(generation, context_limit));
     let inference = Arc::new(
         InferenceRunner::new(inference_provider, model_config)
             .with_request_preparer(Arc::new(request_preparer)),

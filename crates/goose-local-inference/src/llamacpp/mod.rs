@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 mod inference_emulated_tools;
 mod inference_engine;
 mod inference_native_tools;
@@ -537,7 +538,12 @@ impl LocalInferenceBackend for LlamaCppBackend {
         let use_emulator = !native_tool_calling && !request.tools.is_empty();
         let system_prompt = if use_emulator {
             let tool_desc = build_emulator_tool_description(request.tools, code_mode_enabled);
-            format!("{}{}", load_tiny_model_prompt(), tool_desc)
+            let base = if request.native_mode {
+                request.system.to_owned()
+            } else {
+                load_tiny_model_prompt()
+            };
+            format!("{base}{tool_desc}")
         } else {
             request.system.to_string()
         };

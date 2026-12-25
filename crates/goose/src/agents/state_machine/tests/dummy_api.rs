@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference tests.
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -141,6 +142,9 @@ pub(super) struct ApiCall {
 }
 
 impl ApiCall {
+    pub(super) fn temperature(&self) -> Option<f64> {
+        self.body["temperature"].as_f64()
+    }
     pub(super) fn input_tokens(&self) -> i32 {
         serialized_chars(&self.body)
     }

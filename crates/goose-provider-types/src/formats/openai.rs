@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 // Modified for Local AI Desktop: preserve context overflow classification in SSE errors.
 use crate::base::ThinkingPreservationFormat;
 use crate::conversation::message::{Message, MessageContentBlock, ProviderMetadata};
@@ -1786,7 +1787,11 @@ pub fn create_request_for_model_with_options(
 
     validate_tool_schemas(&mut tools_spec);
 
-    let mut messages_array = vec![system_message];
+    let mut messages_array = if system.is_empty() {
+        vec![]
+    } else {
+        vec![system_message]
+    };
     messages_array.extend(messages_spec);
 
     let mut payload = json!({

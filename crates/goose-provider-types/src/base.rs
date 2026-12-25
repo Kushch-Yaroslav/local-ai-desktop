@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use async_trait::async_trait;
 use futures::Stream;
 use rmcp::model::Tool;
@@ -526,12 +527,31 @@ pub fn stream_from_single_message(message: Message, usage: ProviderUsage) -> Mes
     Box::pin(stream)
 }
 
+/// Sampling controls supported by a concrete transport. Unknown adapters opt out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SamplingBackend {
+    Unsupported,
+    OutputOnly,
+    Temperature,
+    Anthropic,
+    Chat,
+    Ollama,
+    Gemini,
+    GeminiFixed,
+    LlamaServer,
+    Strata,
+    Embedded,
+}
+
 /// Base trait for AI providers (OpenAI, Anthropic, etc)
 #[cfg_attr(not(target_arch = "wasm32"), async_trait)]
 #[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
 pub trait Provider: MaybeSend + MaybeSync {
     /// Get the name of this provider instance
     fn get_name(&self) -> &str;
+    fn sampling_backend(&self, _model: &ModelConfig) -> SamplingBackend {
+        SamplingBackend::Unsupported
+    }
 
     fn provider_session_id(&self) -> Option<String> {
         None

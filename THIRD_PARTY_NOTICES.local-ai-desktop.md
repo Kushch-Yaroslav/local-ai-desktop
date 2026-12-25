@@ -38,3 +38,7 @@ See also [asset attribution](assets/ATTRIBUTION.md) and the license notices acco
 The application runtime is built from the official ggml-org/llama.cpp revision `5047748f114564fcf271e6a648f60e2d2eae6264` (MIT). The complete upstream license ships as `runtime/llama/LICENSE.llama.cpp` beside the runtime in packaged applications.
 
 Linux CUDA packages include CUDA Runtime and cuBLAS redistributable libraries from the build toolkit. The toolkit EULA ships as `runtime/llama/EULA.CUDA.txt`; those libraries retain NVIDIA terms rather than the application MIT license. The NVIDIA driver (`libcuda.so.1`) is provided by the host and is not redistributed. This build targets CUDA sm_86 and requires a compatible NVIDIA driver.
+
+## Qwen3-Embedding-0.6B
+
+The Ubuntu installer includes Qwen3-Embedding-0.6B Q8_0 from the [Qwen team](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/tree/370f27d7550e0def9b39c1f16d3fbaa13aa67728) under [Apache-2.0](LICENSE). The model runs locally on CPU for knowledge graph indexing.

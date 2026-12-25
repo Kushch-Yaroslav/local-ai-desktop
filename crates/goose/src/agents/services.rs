@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex as StdMutex};
@@ -36,6 +37,7 @@ use crate::scheduler_trait::SchedulerTrait;
 use crate::security::adversary_inspector::AdversaryInspector;
 use crate::security::egress_inspector::EgressInspector;
 use crate::security::security_inspector::SecurityInspector;
+use crate::session::generation::TurnInference;
 use crate::session::{Session, SessionManager};
 use crate::tool_inspection::ToolInspectionManager;
 use crate::tool_monitor::RepetitionInspector;
@@ -716,6 +718,7 @@ impl StateMachineServices {
         false
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn create_state_machine(
         self: &Arc<Self>,
         provider: Arc<dyn Provider>,
@@ -724,6 +727,7 @@ impl StateMachineServices {
         session_config: SessionConfig,
         cancel: CancellationToken,
         steer_queue: SteerQueue,
+        generation: TurnInference,
     ) -> StateMachine<'_, Session, GooseEffect> {
         let extension_lease = self
             .runtime
@@ -738,6 +742,7 @@ impl StateMachineServices {
             cancel,
             steer_queue,
             extension_lease,
+            generation,
         )
         .await
     }
@@ -752,6 +757,7 @@ impl StateMachineServices {
         cancel: CancellationToken,
         steer_queue: SteerQueue,
         extension_lease: Arc<StdMutex<Option<Arc<ExtensionLease>>>>,
+        generation: TurnInference,
     ) -> StateMachine<'_, Session, GooseEffect> {
         let settings = match &self.turn_settings {
             Some(settings) => settings.clone(),
@@ -768,6 +774,7 @@ impl StateMachineServices {
         });
 
         build_state_machine(StateMachineConfig {
+            generation,
             provider,
             model_config,
             context_limit,
@@ -901,6 +908,16 @@ impl StateMachineServices {
         self.evict(evicted).await;
         turn_guard.state().start_new_turn();
 
+        let session = session_manager.get_session(&session_id, false).await?;
+        let generation = TurnInference::start(&session)?;
+        // A confirmation may be resumed from SQLite after a disconnect.
+        let mut user_message = user_message;
+        user_message.metadata.set_operation_note(
+            "llm",
+            "generation",
+            serde_json::to_value(&generation.sampling)?,
+        );
+        tracing::debug!(native=session.native_mode(), preset=%generation.sampling.preset, "Starting inference turn");
         if let Some(schedule_id) = session_config.schedule_id.clone() {
             session_manager
                 .update(&session_id)
@@ -933,7 +950,7 @@ impl StateMachineServices {
             });
         }
 
-        Ok(self.turn(session_config, cancel, turn_guard, true))
+        Ok(self.turn(session_config, cancel, turn_guard, true, generation))
     }
 
     /// Runs a subagent on the conversation saved for it.
@@ -948,7 +965,13 @@ impl StateMachineServices {
             .session(&session_config.id)
             .try_start_turn()?;
         turn_guard.state().start_new_turn();
-        Ok(self.turn(session_config, cancel, turn_guard, true))
+        Ok(self.turn(
+            session_config,
+            cancel,
+            turn_guard,
+            true,
+            TurnInference::default(),
+        ))
     }
 
     /// Continues a turn that stopped for tool confirmations, or `None` when there is none.
@@ -985,6 +1008,7 @@ impl StateMachineServices {
             cancel,
             turn_guard,
             resume_from_persisted_response,
+            TurnInference::resume(&session, conversation)?,
         )))
     }
 
@@ -1017,6 +1041,7 @@ impl StateMachineServices {
         cancel: CancellationToken,
         turn_guard: ActiveTurnGuard,
         run_first: bool,
+        generation: TurnInference,
     ) -> BoxStream<'static, Result<AgentEvent>> {
         let session_id = session_config.id.clone();
         let services = Arc::clone(self);
@@ -1031,7 +1056,7 @@ impl StateMachineServices {
             loop {
                 if run {
                     let mut stream = services
-                        .run_machine(session_config.clone(), cancel.clone())
+                        .run_machine(generation.clone(),session_config.clone(), cancel.clone())
                         .await?;
                     let mut has_confirmations = false;
                     while let Some(event) = stream.next().await {
@@ -1063,6 +1088,7 @@ impl StateMachineServices {
 
     async fn run_machine(
         self: &Arc<Self>,
+        generation: TurnInference,
         session_config: SessionConfig,
         cancel: CancellationToken,
     ) -> Result<BoxStream<'_, Result<AgentEvent>>> {
@@ -1111,6 +1137,7 @@ impl StateMachineServices {
                 session_config,
                 cancel.clone(),
                 steer_queue,
+                generation,
             )
             .await;
         let reply_span = tracing::Span::current();

@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 //! Goose integration for the reusable inference operation.
 
 use std::sync::Arc;
@@ -22,11 +23,27 @@ pub(super) const LLM_OPERATION_NAME: &str = "llm";
 
 pub struct GooseInferenceProvider {
     inner: Arc<dyn Provider>,
+    generation: crate::session::generation::TurnInference,
+    context_limit: usize,
 }
 
 impl GooseInferenceProvider {
     pub fn new(inner: Arc<dyn Provider>) -> Self {
-        Self { inner }
+        Self {
+            inner,
+            generation: Default::default(),
+            context_limit: usize::MAX,
+        }
+    }
+
+    pub(crate) fn with_generation(
+        mut self,
+        generation: crate::session::generation::TurnInference,
+        context_limit: usize,
+    ) -> Self {
+        self.generation = generation;
+        self.context_limit = context_limit;
+        self
     }
 }
 
@@ -152,7 +169,11 @@ impl Provider for GooseInferenceProvider {
         messages: &[Message],
         tools: &[rmcp::model::Tool],
     ) -> Result<MessageStream, ProviderError> {
-        let messages = enrich_unclaimed_tool_errors(messages, tools);
+        let mut messages = enrich_unclaimed_tool_errors(messages, tools);
+        if self.generation.native {
+            // A fork from an ordinary chat may contain saved turn-context events.
+            messages.retain(|message| !message.is_turn_context());
+        }
         let (tools, toolshim_tools, system_prompt) =
             crate::agents::reply_parts::prepare_tools_for_provider(
                 tools.to_vec(),
@@ -177,9 +198,39 @@ impl Provider for GooseInferenceProvider {
                 .collect(),
         );
         let session_id = crate::session_context::current_session_id().unwrap_or_default();
+        let remaining = if self.generation.sampling.values.contains_key("max_tokens") {
+            let counter = crate::token_counter::create_token_counter()
+                .await
+                .map_err(ProviderError::ExecutionError)?;
+            self.context_limit.saturating_sub(counter.count_chat_tokens(
+                &system_prompt,
+                &messages,
+                &tools,
+            ))
+        } else {
+            self.context_limit
+        };
+        let mut request_config = self.generation.sampling.configure(
+            model_config,
+            self.inner.sampling_backend(model_config),
+            remaining,
+        );
+        if self.inner.get_name() == "local"
+            && (self.generation.native || !self.generation.sampling.values.is_empty())
+        {
+            let params = request_config
+                .request_params
+                .get_or_insert_with(Default::default);
+            if self.generation.native {
+                params.insert("local_native_mode".into(), true.into());
+            }
+            if !self.generation.sampling.values.is_empty() {
+                params.insert("local_sampling_override".into(), true.into());
+            }
+        }
         let stream = crate::agents::reply_parts::stream_response_from_provider(
             self.inner.clone(),
-            model_config.clone(),
+            request_config,
             &session_id,
             &system_prompt,
             &messages,

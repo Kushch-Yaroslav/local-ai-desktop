@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use crate::formats::openai::{
     extract_reasoning_effort, is_openai_responses_model, is_xai_reasoning_model,
     supports_xai_reasoning_effort,
@@ -29,6 +30,8 @@ pub fn is_goose_internal_request_param(key: &str) -> bool {
     matches!(
         key,
         "thinking_effort"
+            | "local_native_mode"
+            | "local_sampling_override"
             | "disable_prompt_cache"
             | "cache_ttl"
             | "emit_clear_thinking"

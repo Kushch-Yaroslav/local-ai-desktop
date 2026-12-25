@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 // Modified for Local AI Desktop: explicit managed-Qwen transport capabilities; agent loop unchanged.
 use super::api_client::ApiClient;
 use super::base::{
@@ -950,6 +951,32 @@ impl Provider for OpenAiProvider {
             ));
         }
         Ok(false)
+    }
+
+    fn sampling_backend(&self, model: &ModelConfig) -> crate::base::SamplingBackend {
+        use crate::base::SamplingBackend::*;
+        if self.managed_gguf() {
+            return match self
+                .custom_headers
+                .as_ref()
+                .and_then(|h| h.get("X-Local-AI-Sampling"))
+                .map(String::as_str)
+            {
+                Some("llama.cpp") => LlamaServer,
+                Some("strata") => Strata,
+                _ => Chat,
+            };
+        }
+        if self.should_use_responses_api_for_provider(&model.model_name)
+            || model.is_openai_reasoning_model()
+            || crate::formats::openai::supports_xai_reasoning_effort(&model.model_name)
+        {
+            OutputOnly
+        } else if self.name == "openai" {
+            Chat
+        } else {
+            Temperature
+        }
     }
 
     fn get_name(&self) -> &str {

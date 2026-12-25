@@ -14,3 +14,7 @@ python3 scripts/dev/build-integrated-llama.py \
 ```
 
 The build is staged under the ignored `runtime/integrated-llama/build/` directory. It does not overwrite the app runtime. The binary package uses the separately verified files under `runtime/llama/`.
+
+## v0.4.4 packaged runtime
+
+The Ubuntu x64 release uses [llama.cpp b13565](https://github.com/ggml-org/llama.cpp/releases/tag/b13565) for Aion GGUF support. The archive and installed binary hashes are in `runtime/llama/runtime-manifest.json`. The vendored source above documents the earlier runtime baseline. Use an Aion-capable runtime when reproducing the v0.4.4 bundle.

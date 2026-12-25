@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "Minimal"
+  },
+  "generation.advanced": {
+    "defaultMessage": "Erweiterte Einstellungen"
+  },
+  "generation.agentic": {
+    "defaultMessage": "Agent"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "Wiederholungen vermeiden"
+  },
+  "generation.applied": {
+    "defaultMessage": "Aktiv"
+  },
+  "generation.apply": {
+    "defaultMessage": "Anwenden"
+  },
+  "generation.balanced": {
+    "defaultMessage": "Ausgewogen"
+  },
+  "generation.busy": {
+    "defaultMessage": "Einstellungen gespeichert. Die laufende Generierung bleibt unverändert. Änderungen gelten ab der nächsten Anfrage."
+  },
+  "generation.creative": {
+    "defaultMessage": "Kreativ"
+  },
+  "generation.custom": {
+    "defaultMessage": "Benutzerdefiniert"
+  },
+  "generation.default": {
+    "defaultMessage": "Modellstandard"
+  },
+  "generation.description": {
+    "defaultMessage": "Lässt App-Persona und zusätzliche Umgebungsdaten weg. Gilt nur für neue Sitzungen."
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "Erlaubte Wiederholungslänge ohne Strafe."
+  },
+  "generation.dry_base": {
+    "defaultMessage": "Höhere Basis bestraft lange Folgen stärker."
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "Stärke gegen wiederholte Folgen. Null deaktiviert DRY."
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "Geprüfte Tokens für wiederholte Folgen."
+  },
+  "generation.duplicate": {
+    "defaultMessage": "Duplizieren"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "JSON exportieren"
+  },
+  "generation.failure": {
+    "defaultMessage": "Einstellungen konnten nicht geladen oder gespeichert werden."
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "Erhöht die Strafe je Vorkommen."
+  },
+  "generation.hint": {
+    "defaultMessage": "Nur unterstützte Optionen sind sichtbar. Leere Felder verwenden Modellwerte."
+  },
+  "generation.importJson": {
+    "defaultMessage": "JSON importieren"
+  },
+  "generation.invalid": {
+    "defaultMessage": "Werte prüfen und eindeutigen Namen wählen."
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "Erlaubte DRY-Länge"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY-Basis"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY-Multiplikator"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY-Fenster"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "Häufigkeitsstrafe"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "Max. Ausgabetokens"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "Präsenzstrafe"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "Wiederholungsfenster"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "Wiederholungsstrafe"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "Startwert"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "Temperatur"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "Begrenzt die Antwort auf den freien Kontext."
+  },
+  "generation.min_p": {
+    "defaultMessage": "Schwelle relativ zur höchsten Wahrscheinlichkeit."
+  },
+  "generation.name": {
+    "defaultMessage": "Name der Vorgabe"
+  },
+  "generation.native": {
+    "defaultMessage": "Nativer Modellmodus"
+  },
+  "generation.precise": {
+    "defaultMessage": "Präzise"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "Bestraft bereits verwendete Tokens."
+  },
+  "generation.preset": {
+    "defaultMessage": "Vorgabe"
+  },
+  "generation.presets": {
+    "defaultMessage": "Meine Vorgaben"
+  },
+  "generation.remove": {
+    "defaultMessage": "Löschen"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "Anzahl zuletzt geprüfter Tokens."
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "Werte über 1 hemmen Wiederholungen."
+  },
+  "generation.reset": {
+    "defaultMessage": "Zurücksetzen"
+  },
+  "generation.save": {
+    "defaultMessage": "Speichern"
+  },
+  "generation.saved": {
+    "defaultMessage": "Einstellungen gespeichert. Sie gelten ab der nächsten Anfrage."
+  },
+  "generation.seed": {
+    "defaultMessage": "Startwert für reproduzierbare Auswahl."
+  },
+  "generation.temperature": {
+    "defaultMessage": "Höhere Werte erhöhen den Zufall."
+  },
+  "generation.title": {
+    "defaultMessage": "Generierungseinstellungen"
+  },
+  "generation.top_k": {
+    "defaultMessage": "Behält die K wahrscheinlichsten Tokens."
+  },
+  "generation.top_p": {
+    "defaultMessage": "Begrenzt die kumulierte Wahrscheinlichkeit."
+  },
+  "generation.unsupported": {
+    "defaultMessage": "Vom Anbieter nicht unterstützt"
+  },
+  "generation.update": {
+    "defaultMessage": "Aktualisieren"
   }
 }

@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "Minimal"
+  },
+  "generation.advanced": {
+    "defaultMessage": "Pengaturan lanjutan"
+  },
+  "generation.agentic": {
+    "defaultMessage": "Agen"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "Antipengulangan"
+  },
+  "generation.applied": {
+    "defaultMessage": "Diterapkan"
+  },
+  "generation.apply": {
+    "defaultMessage": "Terapkan"
+  },
+  "generation.balanced": {
+    "defaultMessage": "Seimbang"
+  },
+  "generation.busy": {
+    "defaultMessage": "Pengaturan disimpan. Generasi saat ini tidak berubah. Pengaturan baru berlaku untuk permintaan berikutnya."
+  },
+  "generation.creative": {
+    "defaultMessage": "Kreatif"
+  },
+  "generation.custom": {
+    "defaultMessage": "Kustom"
+  },
+  "generation.default": {
+    "defaultMessage": "Bawaan model"
+  },
+  "generation.description": {
+    "defaultMessage": "Menghilangkan persona aplikasi dan informasi lingkungan tambahan. Hanya untuk sesi baru."
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "Panjang pengulangan tanpa penalti."
+  },
+  "generation.dry_base": {
+    "defaultMessage": "Basis besar lebih menekan pengulangan panjang."
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "Menekan urutan berulang. Nol mematikan DRY."
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "Token terakhir yang diperiksa untuk urutan berulang."
+  },
+  "generation.duplicate": {
+    "defaultMessage": "Duplikat"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "Ekspor JSON"
+  },
+  "generation.failure": {
+    "defaultMessage": "Pengaturan tidak dapat dimuat atau disimpan."
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "Menambah penalti tiap kemunculan."
+  },
+  "generation.hint": {
+    "defaultMessage": "Hanya parameter yang didukung ditampilkan. Kolom kosong memakai nilai bawaan model."
+  },
+  "generation.importJson": {
+    "defaultMessage": "Impor JSON"
+  },
+  "generation.invalid": {
+    "defaultMessage": "Periksa nilai dan gunakan nama unik."
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "Panjang diizinkan DRY"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "Basis DRY"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "Pengali DRY"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "Rentang DRY"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "Penalti frekuensi"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "Token keluaran maksimum"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "Penalti kemunculan"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "Rentang pengulangan"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "Penalti pengulangan"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "Benih"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "Suhu"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "Membatasi jawaban sesuai sisa konteks."
+  },
+  "generation.min_p": {
+    "defaultMessage": "Ambang relatif terhadap probabilitas tertinggi."
+  },
+  "generation.name": {
+    "defaultMessage": "Nama prasetel"
+  },
+  "generation.native": {
+    "defaultMessage": "Mode asli model"
+  },
+  "generation.precise": {
+    "defaultMessage": "Presisi"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "Memberi penalti pada token yang sudah muncul."
+  },
+  "generation.preset": {
+    "defaultMessage": "Prasetel"
+  },
+  "generation.presets": {
+    "defaultMessage": "Prasetel saya"
+  },
+  "generation.remove": {
+    "defaultMessage": "Hapus"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "Jumlah token terakhir yang diperiksa."
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "Nilai di atas 1 mengurangi pengulangan."
+  },
+  "generation.reset": {
+    "defaultMessage": "Atur ulang"
+  },
+  "generation.save": {
+    "defaultMessage": "Simpan"
+  },
+  "generation.saved": {
+    "defaultMessage": "Pengaturan disimpan untuk permintaan berikutnya."
+  },
+  "generation.seed": {
+    "defaultMessage": "Nilai awal untuk pengambilan sampel yang dapat diulang."
+  },
+  "generation.temperature": {
+    "defaultMessage": "Nilai tinggi meningkatkan keacakan."
+  },
+  "generation.title": {
+    "defaultMessage": "Pengaturan generasi"
+  },
+  "generation.top_k": {
+    "defaultMessage": "Memilih K token paling mungkin."
+  },
+  "generation.top_p": {
+    "defaultMessage": "Membatasi probabilitas kumulatif."
+  },
+  "generation.unsupported": {
+    "defaultMessage": "Tidak didukung penyedia"
+  },
+  "generation.update": {
+    "defaultMessage": "Perbarui"
   }
 }

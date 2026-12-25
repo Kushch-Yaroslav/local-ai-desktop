@@ -34,6 +34,59 @@ function mcpUri(endpoint: { url: string }): string {
 }
 
 /**
+ * True when the Live Browser extension is registered but explicitly disabled
+ * in the Goose config (Settings → Extensions toggle). A missing entry means
+ * "not registered yet" (first launch), not "disabled".
+ */
+export async function isLiveBrowserConfigDisabled(): Promise<boolean> {
+  try {
+    const { extensions } = await getConfiguredExtensions();
+    const entry = extensions.find((e) => e.name === LIVE_BROWSER_EXTENSION_NAME);
+    return !!entry && entry.enabled === false;
+  } catch {
+    return false;
+  }
+}
+
+function liveBrowserApi() {
+  return typeof window !== 'undefined' ? window.electron : undefined;
+}
+
+/** Stop the Node runtime outright. Callers decide when this is warranted;
+ * the wiring hook and the panel bootstrap restart it on demand. */
+export async function stopLiveBrowserRuntime(): Promise<void> {
+  try {
+    await liveBrowserApi()?.liveBrowserStop?.();
+  } catch {
+    // Stopping is best-effort; a surviving process is cleaned up on the next
+    // disable check or at app quit.
+  }
+}
+
+// The Live Browser panel can keep the runtime alive for manual browsing even
+// while the agent extension is disabled; the wiring hook must not stop the
+// runtime out from under an open panel.
+let panelCount = 0;
+
+export function setLiveBrowserPanelActive(active: boolean): void {
+  panelCount = Math.max(0, panelCount + (active ? 1 : -1));
+}
+
+export function isLiveBrowserPanelActive(): boolean {
+  return panelCount > 0;
+}
+
+/** Stop the Node runtime only while the extension is disabled in config and
+ * no panel is browsing through it, so toggling unrelated extensions never
+ * kills a live browser. */
+export async function stopLiveBrowserRuntimeIfDisabled(): Promise<void> {
+  if (isLiveBrowserPanelActive()) return;
+  if (await isLiveBrowserConfigDisabled()) {
+    await stopLiveBrowserRuntime();
+  }
+}
+
+/**
  * Make sure the Live Browser MCP extension is registered and enabled for the
  * given runtime endpoint. Safe to call repeatedly.
  */

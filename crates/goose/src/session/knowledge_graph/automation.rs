@@ -30,12 +30,15 @@ pub(super) async fn set_enabled(
 }
 
 // Only extract short public prose. Never store command lines, tool output or reasoning.
-fn excerpt(text: &str, limit: usize) -> String {
+pub(super) fn sensitive(text: &str) -> bool {
     static SENSITIVE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(
         r"(?i)password|passwd|парол|секрет|токен|ключ доступа|api[ _-]?key|authorization|bearer |token[ :=]|private key|secret|://[^ ]+@|[a-z0-9_+/=-]{32,}"
     ).unwrap()
     });
+    SENSITIVE.is_match(text)
+}
+fn excerpt(text: &str, limit: usize) -> String {
     let mut lines = Vec::new();
     let mut code = false;
     for line in text.lines() {
@@ -44,7 +47,7 @@ fn excerpt(text: &str, limit: usize) -> String {
             code = !code;
             continue;
         }
-        if code || line.is_empty() || line.starts_with('<') || SENSITIVE.is_match(line) {
+        if code || line.is_empty() || line.starts_with('<') || sensitive(line) {
             continue;
         }
         lines.push(line);
@@ -112,7 +115,13 @@ fn completed_steps(turn: &[Message]) -> Vec<Step> {
             continue;
         };
         let result = response.tool_result.as_ref().ok();
-        let failed = result.is_none_or(|r| r.is_error.unwrap_or(false));
+        let failed = result.is_none_or(|r| {
+            r.is_error.unwrap_or(false)
+                || r.structured_content
+                    .as_ref()
+                    .and_then(|v| v["exit_code"].as_i64())
+                    .is_some_and(|code| code != 0)
+        });
         let args = call.arguments.as_ref();
         let name = call.name.rsplit("__").next().unwrap_or_default();
         let label = if name == "shell" {
@@ -189,28 +198,41 @@ async fn note(
     if content.is_empty() {
         return Ok(());
     }
-    let duplicate: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM graph_nodes WHERE graph_id=? AND content=? AND parents=?)",
+    let source = if matches!(kind, Kind::Failure | Kind::Observation | Kind::Result) {
+        "tool"
+    } else {
+        "assistant"
+    };
+    let parents = if matches!(kind, Kind::Intention) {
+        vec![anchor]
+    } else {
+        let branch = super::retrieval::branch(tx, graph, &content).await?;
+        let active:Option<i64>=sqlx::query_scalar("SELECT n.id FROM graph_nodes n JOIN graph_origin o ON o.node=n.id WHERE n.graph_id=? AND n.id>? AND n.kind IN ('plan','intention') AND o.session=? ORDER BY n.id DESC LIMIT 1")
+        .bind(graph).bind(anchor).bind(session).fetch_optional(&mut **tx).await?;
+        let own_branch: bool = sqlx::query_scalar("SELECT kind='plan' FROM graph_nodes WHERE id=?")
+            .bind(anchor)
+            .fetch_one(&mut **tx)
+            .await?;
+        branch
+            .or(active)
+            .or(own_branch.then_some(anchor))
+            .into_iter()
+            .collect()
+    };
+    write_entry(
+        tx,
+        session,
+        Entry {
+            kind,
+            content,
+            parents,
+            links: vec![],
+            graph_id: Some(graph),
+            title: None,
+        },
+        source,
     )
-    .bind(graph)
-    .bind(&content)
-    .bind(sqlx::types::Json(vec![anchor]))
-    .fetch_one(&mut **tx)
     .await?;
-    if !duplicate {
-        write_entry(
-            tx,
-            session,
-            Entry {
-                kind,
-                content,
-                parents: vec![anchor],
-                graph_id: Some(graph),
-                title: None,
-            },
-        )
-        .await?;
-    }
     Ok(())
 }
 
@@ -266,7 +288,46 @@ pub(crate) async fn checkpoint(
             let existing: Option<i64> = sqlx::query_scalar("SELECT id FROM graph_nodes WHERE graph_id=? AND kind='goal' ORDER BY id DESC LIMIT 1")
                 .bind(active).fetch_optional(&mut *tx).await?;
             if let (Some(id), Some(anchor)) = (active, existing) {
-                (id, anchor, 0)
+                let branch = if goal.is_empty() {
+                    None
+                } else {
+                    super::retrieval::branch(&mut tx, id, &goal).await?
+                };
+                let task = if let Some(branch) = branch {
+                    branch
+                } else if goal.chars().count() >= 20
+                    && (research_request(&goal) || steps.len() >= 5)
+                {
+                    let same: bool =
+                        sqlx::query_scalar("SELECT content=? FROM graph_nodes WHERE id=?")
+                            .bind(&goal)
+                            .bind(anchor)
+                            .fetch_one(&mut *tx)
+                            .await?;
+                    if same {
+                        anchor
+                    } else {
+                        write_entry(
+                            &mut tx,
+                            session,
+                            Entry {
+                                kind: Kind::Plan,
+                                content: goal,
+                                parents: vec![anchor],
+                                links: vec![],
+                                graph_id: Some(id),
+                                title: None,
+                            },
+                            "request",
+                        )
+                        .await?["node_id"]
+                            .as_i64()
+                            .unwrap()
+                    }
+                } else {
+                    anchor
+                };
+                (id, task, 0)
             } else {
                 if goal.is_empty() {
                     return Ok(true);
@@ -283,11 +344,13 @@ pub(crate) async fn checkpoint(
                     session,
                     Entry {
                         kind: Kind::Goal,
+                        links: vec![],
                         content: goal,
                         parents: vec![],
                         graph_id: active,
                         title: Some(title),
                     },
+                    "request",
                 )
                 .await?;
                 (
@@ -334,7 +397,11 @@ pub(crate) async fn checkpoint(
             session,
             graph,
             anchor,
-            if failed { Kind::Failure } else { Kind::Fact },
+            if failed {
+                Kind::Failure
+            } else {
+                Kind::Observation
+            },
             labels.join("\n"),
         )
         .await?;
@@ -343,6 +410,7 @@ pub(crate) async fn checkpoint(
         ON CONFLICT(session_id) DO UPDATE SET turn_id=excluded.turn_id,anchor=excluded.anchor,processed=excluded.processed")
         .bind(session).bind(key).bind(anchor).bind(steps.len() as i64).execute(&mut *tx).await?;
     tx.commit().await?;
+    super::vectors::wake(pool, graph);
     Ok(true)
 }
 
@@ -379,5 +447,8 @@ pub(crate) async fn finish(
         note(&mut tx, session, graph, anchor, Kind::Conclusion, text).await?;
     }
     tx.commit().await?;
+    if let Some((graph, _)) = anchor {
+        super::vectors::wake(manager.storage().pool().await?, graph);
+    }
     Ok(())
 }

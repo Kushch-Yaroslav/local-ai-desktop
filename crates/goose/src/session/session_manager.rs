@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 // Modified for Local AI Desktop: persistent knowledge graphs.
 use crate::agents::Container;
 use crate::config::paths::Paths;
@@ -30,7 +31,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use tracing::{info, warn};
 
-pub const CURRENT_SCHEMA_VERSION: i32 = 19;
+pub const CURRENT_SCHEMA_VERSION: i32 = 20;
 pub const SESSIONS_FOLDER: &str = "sessions";
 pub const DB_NAME: &str = "sessions.db";
 const MILLISECOND_TIMESTAMP_THRESHOLD: i64 = 10_000_000_000;
@@ -125,6 +126,17 @@ pub struct Session {
     pub system_prompt_extras: IndexMap<String, String>,
     #[serde(default)]
     pub container: Option<Container>,
+}
+
+impl Session {
+    pub(crate) fn native_mode(&self) -> bool {
+        matches!(self.session_type, SessionType::User | SessionType::Acp)
+            && self
+                .extension_data
+                .get_extension_state("native_mode", "v1")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+    }
 }
 
 impl From<&Session> for TokenState {
@@ -1131,6 +1143,7 @@ impl SessionStorage {
                         warn!("Failed to import some legacy sessions: {}", e);
                     }
                 }
+                super::knowledge_graph::refresh_embeddings(&self.pool);
                 Ok::<(), anyhow::Error>(())
             })
             .await?;
@@ -1780,7 +1793,7 @@ impl SessionStorage {
                     }
                 }
             }
-            18 | 19 => super::knowledge_graph::create_tables(tx).await?,
+            18..=20 => super::knowledge_graph::create_tables(tx).await?,
             _ => {
                 anyhow::bail!("Unknown migration version: {}", version);
             }
@@ -1831,7 +1844,7 @@ impl SessionStorage {
                     FALSE,
                     ?,
                     ?,
-                    '{}',
+                    ?,
                     ?
                 )
                 RETURNING *
@@ -1843,6 +1856,10 @@ impl SessionStorage {
             .bind(&name)
             .bind(session_type.to_string())
             .bind(&*working_dir.to_string_lossy())
+            .bind(if matches!(session_type, SessionType::User | SessionType::Acp)
+                && crate::config::Config::global().get_param::<bool>("GOOSE_NATIVE_MODEL_MODE").unwrap_or(false) {
+                r#"{"native_mode.v1":true}"#
+            } else { "{}" })
             .bind(goose_mode.to_string())
             .fetch_one(&mut *tx)
             .await
@@ -2876,9 +2893,17 @@ impl SessionStorage {
             )
             .await?;
 
+        // Forks are new sessions. Preserve extension choices, but initialize
+        // their inference settings exactly as for a new chat.
+        let mut extension_data = original_session.extension_data;
+        extension_data.extension_states.remove("generation.v1");
+        extension_data.extension_states.remove("native_mode.v1");
+        extension_data
+            .extension_states
+            .extend(new_session.extension_data.extension_states);
         let mut builder = session_manager
             .update(&new_session.id)
-            .extension_data(original_session.extension_data)
+            .extension_data(extension_data)
             .schedule_id(original_session.schedule_id)
             .recipe(original_session.recipe)
             .user_recipe_values(original_session.user_recipe_values);

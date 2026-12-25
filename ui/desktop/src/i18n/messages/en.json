@@ -6640,5 +6640,311 @@
   },
   "sessionSettings.thinkingError": {
     "defaultMessage": "The server did not confirm the change. Check the current selection."
+  },
+  "generation.advanced": {
+    "defaultMessage": "Advanced Settings"
+  },
+  "generation.agentic": {
+    "defaultMessage": "Agentic"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "Anti-loop"
+  },
+  "generation.applied": {
+    "defaultMessage": "Applied"
+  },
+  "generation.apply": {
+    "defaultMessage": "Apply"
+  },
+  "generation.balanced": {
+    "defaultMessage": "Balanced"
+  },
+  "generation.busy": {
+    "defaultMessage": "Generation settings saved. Current generation is unchanged. New settings apply to the next request."
+  },
+  "generation.creative": {
+    "defaultMessage": "Creative"
+  },
+  "generation.custom": {
+    "defaultMessage": "Custom"
+  },
+  "generation.default": {
+    "defaultMessage": "Model Default"
+  },
+  "generation.description": {
+    "defaultMessage": "Omits the app persona and extra environment information from the model context. Applies only to new sessions."
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "How many tokens may repeat without a penalty."
+  },
+  "generation.dry_base": {
+    "defaultMessage": "Higher bases penalize long repeats more sharply."
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "Strength of repeated sequence suppression. Zero disables DRY."
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "Recent tokens checked for repeated sequences."
+  },
+  "generation.duplicate": {
+    "defaultMessage": "Duplicate"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "Export JSON"
+  },
+  "generation.failure": {
+    "defaultMessage": "Could not load or save settings."
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "Penalize tokens more each time they appear."
+  },
+  "generation.hint": {
+    "defaultMessage": "Only supported controls are shown. Blank fields use model defaults."
+  },
+  "generation.importJson": {
+    "defaultMessage": "Import JSON"
+  },
+  "generation.invalid": {
+    "defaultMessage": "Check the values and use a unique preset name."
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "DRY Allowed Length"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY Base"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY Multiplier"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY Penalty Last N"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "Frequency Penalty"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "Max Output Tokens"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "Presence Penalty"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "Repeat Last N"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "Repeat Penalty"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "Seed"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "Temperature"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "Limit the response to the available context."
+  },
+  "generation.min_p": {
+    "defaultMessage": "Discard tokens below this fraction of the highest probability."
+  },
+  "generation.name": {
+    "defaultMessage": "Preset name"
+  },
+  "generation.native": {
+    "defaultMessage": "Native Model Mode"
+  },
+  "generation.precise": {
+    "defaultMessage": "Precise"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "Penalize tokens already used at least once."
+  },
+  "generation.preset": {
+    "defaultMessage": "Preset"
+  },
+  "generation.presets": {
+    "defaultMessage": "My presets"
+  },
+  "generation.remove": {
+    "defaultMessage": "Delete"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "Number of recent tokens checked for repetition."
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "Values above 1 discourage repeats."
+  },
+  "generation.reset": {
+    "defaultMessage": "Reset"
+  },
+  "generation.save": {
+    "defaultMessage": "Save"
+  },
+  "generation.saved": {
+    "defaultMessage": "Generation settings saved. They will apply to the next request."
+  },
+  "generation.seed": {
+    "defaultMessage": "Initialize randomness for repeatable sampling."
+  },
+  "generation.temperature": {
+    "defaultMessage": "Higher values increase randomness."
+  },
+  "generation.title": {
+    "defaultMessage": "Generation Settings"
+  },
+  "generation.top_k": {
+    "defaultMessage": "Keep the K most likely tokens."
+  },
+  "generation.top_p": {
+    "defaultMessage": "Keep tokens up to this cumulative probability."
+  },
+  "generation.unsupported": {
+    "defaultMessage": "Unsupported by this provider"
+  },
+  "generation.update": {
+    "defaultMessage": "Update"
+  },
+  "knowledgeGraph.allKinds": {
+    "defaultMessage": "All types"
+  },
+  "knowledgeGraph.autostart": {
+    "defaultMessage": "Qwen3-Embedding-0.6B runs locally on CPU. The app starts it after you save and stops it when the last graph disables it."
+  },
+  "knowledgeGraph.back": {
+    "defaultMessage": "Back to graph"
+  },
+  "knowledgeGraph.batch": {
+    "defaultMessage": "Batch size"
+  },
+  "knowledgeGraph.budget": {
+    "defaultMessage": "Context characters"
+  },
+  "knowledgeGraph.causes": {
+    "defaultMessage": "Causes"
+  },
+  "knowledgeGraph.collapse": {
+    "defaultMessage": "Collapse branch"
+  },
+  "knowledgeGraph.consolidate": {
+    "defaultMessage": "Suggest links in background"
+  },
+  "knowledgeGraph.contradicts": {
+    "defaultMessage": "Contradicts"
+  },
+  "knowledgeGraph.decision": {
+    "defaultMessage": "Decision"
+  },
+  "knowledgeGraph.depends_on": {
+    "defaultMessage": "Depends on"
+  },
+  "knowledgeGraph.depth": {
+    "defaultMessage": "Neighbor depth"
+  },
+  "knowledgeGraph.derived_from": {
+    "defaultMessage": "Derived from"
+  },
+  "knowledgeGraph.embedding": {
+    "defaultMessage": "Local embeddings"
+  },
+  "knowledgeGraph.expand": {
+    "defaultMessage": "Expand branch"
+  },
+  "knowledgeGraph.external": {
+    "defaultMessage": "Use a separate local server"
+  },
+  "knowledgeGraph.follows": {
+    "defaultMessage": "Follows"
+  },
+  "knowledgeGraph.hidden": {
+    "defaultMessage": "Hidden on this page"
+  },
+  "knowledgeGraph.hybrid": {
+    "defaultMessage": "Search entire graph"
+  },
+  "knowledgeGraph.hypothesis": {
+    "defaultMessage": "Hypothesis"
+  },
+  "knowledgeGraph.indexed": {
+    "defaultMessage": "Indexed"
+  },
+  "knowledgeGraph.memory": {
+    "defaultMessage": "Memory"
+  },
+  "knowledgeGraph.model": {
+    "defaultMessage": "Embedding model"
+  },
+  "knowledgeGraph.newest": {
+    "defaultMessage": "Newest notes"
+  },
+  "knowledgeGraph.noMatches": {
+    "defaultMessage": "No matches"
+  },
+  "knowledgeGraph.observation": {
+    "defaultMessage": "Observation"
+  },
+  "knowledgeGraph.offline": {
+    "defaultMessage": "Index paused. Check the server and save to retry."
+  },
+  "knowledgeGraph.older": {
+    "defaultMessage": "Older notes"
+  },
+  "knowledgeGraph.part_of": {
+    "defaultMessage": "Part of"
+  },
+  "knowledgeGraph.reindex": {
+    "defaultMessage": "Rebuild index"
+  },
+  "knowledgeGraph.related_to": {
+    "defaultMessage": "Related to"
+  },
+  "knowledgeGraph.relation": {
+    "defaultMessage": "Relation to selected note"
+  },
+  "knowledgeGraph.replaced": {
+    "defaultMessage": "Replaced by"
+  },
+  "knowledgeGraph.resolves": {
+    "defaultMessage": "Resolves"
+  },
+  "knowledgeGraph.result": {
+    "defaultMessage": "Result"
+  },
+  "knowledgeGraph.review": {
+    "defaultMessage": "Possible conflict"
+  },
+  "knowledgeGraph.revision": {
+    "defaultMessage": "Model revision"
+  },
+  "knowledgeGraph.same_text": {
+    "defaultMessage": "Same text"
+  },
+  "knowledgeGraph.server": {
+    "defaultMessage": "When enabled, this graph and search queries are sent to the local OpenAI-compatible embedding server. Use a dedicated CPU server."
+  },
+  "knowledgeGraph.showLinks": {
+    "defaultMessage": "Cross-links"
+  },
+  "knowledgeGraph.similar": {
+    "defaultMessage": "Similar"
+  },
+  "knowledgeGraph.startupError": {
+    "defaultMessage": "Could not start the built-in CPU server. Check the model and runtime, then save again."
+  },
+  "knowledgeGraph.supersedes": {
+    "defaultMessage": "Supersedes"
+  },
+  "knowledgeGraph.supports": {
+    "defaultMessage": "Supports"
+  },
+  "knowledgeGraph.topic": {
+    "defaultMessage": "Suggested branch"
   }
 }

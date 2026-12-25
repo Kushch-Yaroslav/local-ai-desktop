@@ -13,6 +13,7 @@ import {
   LiveBrowserClient,
   type LiveBrowserEndpoint,
 } from './liveBrowserClient';
+import { setLiveBrowserPanelActive } from './liveBrowserExtension';
 import type { LadControlMeta } from '../../../live-browser/shared/api';
 import type { LadArea, LadRegion, LadWorkspaceSettings } from '../../../live-browser/shared/types';
 
@@ -219,6 +220,14 @@ export function useLiveBrowser(conversationId: string | null): UseLiveBrowser {
     const canvas = canvasRef.current;
     canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
   }, [conversationId]);
+
+  // An open panel keeps the runtime alive for manual browsing even when the
+  // agent extension is disabled; the wiring hook checks this flag before it
+  // stops the runtime.
+  useEffect(() => {
+    setLiveBrowserPanelActive(true);
+    return () => setLiveBrowserPanelActive(false);
+  }, []);
 
   // --- runtime bootstrap -------------------------------------------------
   useEffect(() => {

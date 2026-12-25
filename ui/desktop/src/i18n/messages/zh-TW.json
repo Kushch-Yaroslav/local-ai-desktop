@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "最小"
+  },
+  "generation.advanced": {
+    "defaultMessage": "進階設定"
+  },
+  "generation.agentic": {
+    "defaultMessage": "代理程式"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "防循環"
+  },
+  "generation.applied": {
+    "defaultMessage": "已套用"
+  },
+  "generation.apply": {
+    "defaultMessage": "套用"
+  },
+  "generation.balanced": {
+    "defaultMessage": "平衡"
+  },
+  "generation.busy": {
+    "defaultMessage": "生成設定已儲存，目前的生成不受影響。新設定將套用於下次請求。"
+  },
+  "generation.creative": {
+    "defaultMessage": "創意"
+  },
+  "generation.custom": {
+    "defaultMessage": "自訂"
+  },
+  "generation.default": {
+    "defaultMessage": "模型預設"
+  },
+  "generation.description": {
+    "defaultMessage": "不加入應用程式角色與額外環境資訊。僅適用於新工作階段。"
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "不受懲罰的重複長度。"
+  },
+  "generation.dry_base": {
+    "defaultMessage": "底數越大，對長重複序列的懲罰越強。"
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "抑制重複序列的強度。設為零可關閉 DRY。"
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "檢查最近多少個權杖中的重複序列。"
+  },
+  "generation.duplicate": {
+    "defaultMessage": "複製"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "匯出 JSON"
+  },
+  "generation.failure": {
+    "defaultMessage": "無法載入或儲存設定。"
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "每次出現時增加懲罰。"
+  },
+  "generation.hint": {
+    "defaultMessage": "僅顯示支援的參數。留空使用模型預設值。"
+  },
+  "generation.importJson": {
+    "defaultMessage": "匯入 JSON"
+  },
+  "generation.invalid": {
+    "defaultMessage": "請檢查參數並使用不重複的名稱。"
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "DRY 允許長度"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY 底數"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY 倍率"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY 檢查範圍"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "頻率懲罰"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "輸出權杖上限"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "存在懲罰"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "重複檢查範圍"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "重複懲罰"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "隨機種子"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "溫度"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "限制回答長度，不超過剩餘上下文。"
+  },
+  "generation.min_p": {
+    "defaultMessage": "相對於最高機率的門檻。"
+  },
+  "generation.name": {
+    "defaultMessage": "預設名稱"
+  },
+  "generation.native": {
+    "defaultMessage": "模型原生模式"
+  },
+  "generation.precise": {
+    "defaultMessage": "精確"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "懲罰已出現的權杖。"
+  },
+  "generation.preset": {
+    "defaultMessage": "預設組合"
+  },
+  "generation.presets": {
+    "defaultMessage": "我的預設組合"
+  },
+  "generation.remove": {
+    "defaultMessage": "刪除"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "檢查最近多少個權杖是否重複。"
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "大於 1 時減少重複。"
+  },
+  "generation.reset": {
+    "defaultMessage": "重設"
+  },
+  "generation.save": {
+    "defaultMessage": "儲存"
+  },
+  "generation.saved": {
+    "defaultMessage": "生成設定已儲存，將套用於下次請求。"
+  },
+  "generation.seed": {
+    "defaultMessage": "設定初始隨機值以便重現取樣。"
+  },
+  "generation.temperature": {
+    "defaultMessage": "值越大，隨機性越高。"
+  },
+  "generation.title": {
+    "defaultMessage": "生成設定"
+  },
+  "generation.top_k": {
+    "defaultMessage": "保留機率最高的 K 個權杖。"
+  },
+  "generation.top_p": {
+    "defaultMessage": "限制候選權杖的累積機率。"
+  },
+  "generation.unsupported": {
+    "defaultMessage": "供應商不支援"
+  },
+  "generation.update": {
+    "defaultMessage": "更新"
   }
 }

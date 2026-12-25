@@ -5580,16 +5580,16 @@
     "defaultMessage": "Отключено - без расширенного мышления"
   },
   "switchModelModal.claudeEffortHigh": {
-    "defaultMessage": "Высокий - глубокое рассуждение (по умолчанию)"
+    "defaultMessage": "High"
   },
   "switchModelModal.claudeEffortLow": {
-    "defaultMessage": "Низкий - минимальное размышление, самые быстрые ответы"
+    "defaultMessage": "Low"
   },
   "switchModelModal.claudeEffortMax": {
-    "defaultMessage": "Макс. - без ограничений глубины размышления"
+    "defaultMessage": "Max"
   },
   "switchModelModal.claudeEffortMedium": {
-    "defaultMessage": "Средний - умеренное размышление"
+    "defaultMessage": "Medium"
   },
   "switchModelModal.claudeEnabled": {
     "defaultMessage": "Включено - фиксированный бюджет токенов для размышления"
@@ -6640,5 +6640,311 @@
   },
   "sessionSettings.thinkingError": {
     "defaultMessage": "Сервер не подтвердил изменение. Проверьте выбранное значение."
+  },
+  "generation.advanced": {
+    "defaultMessage": "Расширенные настройки"
+  },
+  "generation.agentic": {
+    "defaultMessage": "Агентный"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "Против повторов"
+  },
+  "generation.applied": {
+    "defaultMessage": "Применено"
+  },
+  "generation.apply": {
+    "defaultMessage": "Применить"
+  },
+  "generation.balanced": {
+    "defaultMessage": "Сбалансированный"
+  },
+  "generation.busy": {
+    "defaultMessage": "Настройки генерации сохранены. Текущая генерация продолжится без изменений. Новые параметры будут применены к следующему запросу."
+  },
+  "generation.creative": {
+    "defaultMessage": "Творческий"
+  },
+  "generation.custom": {
+    "defaultMessage": "Пользовательский"
+  },
+  "generation.default": {
+    "defaultMessage": "По умолчанию модели"
+  },
+  "generation.description": {
+    "defaultMessage": "Отключает внедрение личности приложения и дополнительной информации об окружении в контекст модели. Применяется только к новым сеансам."
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "Сколько токенов подряд можно повторить без штрафа."
+  },
+  "generation.dry_base": {
+    "defaultMessage": "Чем выше основание, тем быстрее растёт штраф за длинные повторы."
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "Сила подавления повторяющихся фрагментов. Ноль отключает DRY."
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "Сколько последних токенов проверяется на повтор фрагментов."
+  },
+  "generation.duplicate": {
+    "defaultMessage": "Дублировать"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "Экспорт JSON"
+  },
+  "generation.failure": {
+    "defaultMessage": "Не удалось загрузить или сохранить настройки."
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "Усиливает штраф с каждым повторением токена."
+  },
+  "generation.hint": {
+    "defaultMessage": "Показаны поддерживаемые параметры. Пустое поле оставляет значение модели."
+  },
+  "generation.importJson": {
+    "defaultMessage": "Импорт JSON"
+  },
+  "generation.invalid": {
+    "defaultMessage": "Проверьте значения и укажите уникальное имя пресета."
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "Допустимая длина DRY"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "Основание DRY"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "Множитель DRY"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "Окно DRY"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "Штраф за частоту"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "Макс. токенов ответа"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "Штраф за присутствие"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "Окно повторов"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "Штраф за повтор"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "Зерно (Seed)"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "Температура"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "Ограничивает длину ответа в пределах свободного контекста."
+  },
+  "generation.min_p": {
+    "defaultMessage": "Порог относительно вероятности самого вероятного токена."
+  },
+  "generation.name": {
+    "defaultMessage": "Имя пресета"
+  },
+  "generation.native": {
+    "defaultMessage": "Нативный режим модели"
+  },
+  "generation.precise": {
+    "defaultMessage": "Точный"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "Штрафует токены, которые уже встречались."
+  },
+  "generation.preset": {
+    "defaultMessage": "Пресет"
+  },
+  "generation.presets": {
+    "defaultMessage": "Мои пресеты"
+  },
+  "generation.remove": {
+    "defaultMessage": "Удалить"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "Сколько последних токенов проверяется на повтор."
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "Значения выше 1 снижают вероятность повторов."
+  },
+  "generation.reset": {
+    "defaultMessage": "Сбросить"
+  },
+  "generation.save": {
+    "defaultMessage": "Сохранить"
+  },
+  "generation.saved": {
+    "defaultMessage": "Настройки генерации сохранены. Они будут применены к следующему запросу."
+  },
+  "generation.seed": {
+    "defaultMessage": "Начальное значение для воспроизводимого выбора токенов."
+  },
+  "generation.temperature": {
+    "defaultMessage": "Чем выше значение, тем случайнее выбор токенов."
+  },
+  "generation.title": {
+    "defaultMessage": "Настройки генерации"
+  },
+  "generation.top_k": {
+    "defaultMessage": "Оставляет K самых вероятных токенов."
+  },
+  "generation.top_p": {
+    "defaultMessage": "Ограничивает набор токенов по суммарной вероятности."
+  },
+  "generation.unsupported": {
+    "defaultMessage": "Провайдер не поддерживает"
+  },
+  "generation.update": {
+    "defaultMessage": "Обновить"
+  },
+  "knowledgeGraph.allKinds": {
+    "defaultMessage": "Все типы"
+  },
+  "knowledgeGraph.autostart": {
+    "defaultMessage": "Qwen3-Embedding-0.6B работает локально на CPU. Приложение запустит сервер после сохранения и остановит его, когда эмбеддинги будут отключены во всех графах."
+  },
+  "knowledgeGraph.back": {
+    "defaultMessage": "Вернуться к графу"
+  },
+  "knowledgeGraph.batch": {
+    "defaultMessage": "Размер пакета"
+  },
+  "knowledgeGraph.budget": {
+    "defaultMessage": "Бюджет контекста в символах"
+  },
+  "knowledgeGraph.causes": {
+    "defaultMessage": "Вызывает"
+  },
+  "knowledgeGraph.collapse": {
+    "defaultMessage": "Свернуть ветвь"
+  },
+  "knowledgeGraph.consolidate": {
+    "defaultMessage": "Предлагать связи в фоне"
+  },
+  "knowledgeGraph.contradicts": {
+    "defaultMessage": "Противоречит"
+  },
+  "knowledgeGraph.decision": {
+    "defaultMessage": "Решение"
+  },
+  "knowledgeGraph.depends_on": {
+    "defaultMessage": "Зависит от"
+  },
+  "knowledgeGraph.depth": {
+    "defaultMessage": "Глубина обхода"
+  },
+  "knowledgeGraph.derived_from": {
+    "defaultMessage": "Основано на"
+  },
+  "knowledgeGraph.embedding": {
+    "defaultMessage": "Локальные эмбеддинги"
+  },
+  "knowledgeGraph.expand": {
+    "defaultMessage": "Развернуть ветвь"
+  },
+  "knowledgeGraph.external": {
+    "defaultMessage": "Использовать свой локальный сервер"
+  },
+  "knowledgeGraph.follows": {
+    "defaultMessage": "Следует за"
+  },
+  "knowledgeGraph.hidden": {
+    "defaultMessage": "Скрыто на странице"
+  },
+  "knowledgeGraph.hybrid": {
+    "defaultMessage": "Поиск по всему графу"
+  },
+  "knowledgeGraph.hypothesis": {
+    "defaultMessage": "Гипотеза"
+  },
+  "knowledgeGraph.indexed": {
+    "defaultMessage": "В индексе"
+  },
+  "knowledgeGraph.memory": {
+    "defaultMessage": "Память"
+  },
+  "knowledgeGraph.model": {
+    "defaultMessage": "Модель эмбеддингов"
+  },
+  "knowledgeGraph.newest": {
+    "defaultMessage": "Новые записи"
+  },
+  "knowledgeGraph.noMatches": {
+    "defaultMessage": "Совпадений нет"
+  },
+  "knowledgeGraph.observation": {
+    "defaultMessage": "Наблюдение"
+  },
+  "knowledgeGraph.offline": {
+    "defaultMessage": "Индексация приостановлена. Проверьте сервер и сохраните настройки для повтора."
+  },
+  "knowledgeGraph.older": {
+    "defaultMessage": "Предыдущие записи"
+  },
+  "knowledgeGraph.part_of": {
+    "defaultMessage": "Часть ветви"
+  },
+  "knowledgeGraph.reindex": {
+    "defaultMessage": "Перестроить индекс"
+  },
+  "knowledgeGraph.related_to": {
+    "defaultMessage": "Связано с"
+  },
+  "knowledgeGraph.relation": {
+    "defaultMessage": "Связь с выбранной записью"
+  },
+  "knowledgeGraph.replaced": {
+    "defaultMessage": "Заменено записью"
+  },
+  "knowledgeGraph.resolves": {
+    "defaultMessage": "Устраняет"
+  },
+  "knowledgeGraph.result": {
+    "defaultMessage": "Результат"
+  },
+  "knowledgeGraph.review": {
+    "defaultMessage": "Возможное противоречие"
+  },
+  "knowledgeGraph.revision": {
+    "defaultMessage": "Версия модели"
+  },
+  "knowledgeGraph.same_text": {
+    "defaultMessage": "Тот же текст"
+  },
+  "knowledgeGraph.server": {
+    "defaultMessage": "При включении записи графа и запросы отправляются локальному OpenAI-совместимому серверу эмбеддингов. Используйте отдельный сервер на CPU."
+  },
+  "knowledgeGraph.showLinks": {
+    "defaultMessage": "Перекрёстные связи"
+  },
+  "knowledgeGraph.similar": {
+    "defaultMessage": "Похоже на"
+  },
+  "knowledgeGraph.startupError": {
+    "defaultMessage": "Не удалось запустить встроенный CPU-сервер. Проверьте наличие модели и llama-server, затем сохраните настройки ещё раз."
+  },
+  "knowledgeGraph.supersedes": {
+    "defaultMessage": "Заменяет"
+  },
+  "knowledgeGraph.supports": {
+    "defaultMessage": "Поддерживает"
+  },
+  "knowledgeGraph.topic": {
+    "defaultMessage": "Предложенная ветвь"
   }
 }

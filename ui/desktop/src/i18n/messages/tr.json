@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "Asgari"
+  },
+  "generation.advanced": {
+    "defaultMessage": "Gelişmiş ayarlar"
+  },
+  "generation.agentic": {
+    "defaultMessage": "Ajan"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "Döngü önleme"
+  },
+  "generation.applied": {
+    "defaultMessage": "Uygulanan"
+  },
+  "generation.apply": {
+    "defaultMessage": "Uygula"
+  },
+  "generation.balanced": {
+    "defaultMessage": "Dengeli"
+  },
+  "generation.busy": {
+    "defaultMessage": "Ayarlar kaydedildi. Mevcut üretim değişmeden sürecek. Yeni ayarlar sonraki istekte uygulanacak."
+  },
+  "generation.creative": {
+    "defaultMessage": "Yaratıcı"
+  },
+  "generation.custom": {
+    "defaultMessage": "Özel"
+  },
+  "generation.default": {
+    "defaultMessage": "Model varsayılanı"
+  },
+  "generation.description": {
+    "defaultMessage": "Uygulama kişiliğini ve ek ortam bilgilerini eklemez. Yalnızca yeni oturumlarda geçerlidir."
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "Cezasız tekrar uzunluğu."
+  },
+  "generation.dry_base": {
+    "defaultMessage": "Yüksek taban uzun tekrarları daha çok cezalandırır."
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "Tekrarlanan dizileri azaltır. Sıfır DRY işlevini kapatır."
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "Tekrarlanan diziler için taranan son belirteç sayısı."
+  },
+  "generation.duplicate": {
+    "defaultMessage": "Çoğalt"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "JSON dışa aktar"
+  },
+  "generation.failure": {
+    "defaultMessage": "Ayarlar yüklenemedi veya kaydedilemedi."
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "Her oluşumda cezayı artırır."
+  },
+  "generation.hint": {
+    "defaultMessage": "Yalnızca desteklenen alanlar gösterilir. Boş alanlar model değerlerini kullanır."
+  },
+  "generation.importJson": {
+    "defaultMessage": "JSON içe aktar"
+  },
+  "generation.invalid": {
+    "defaultMessage": "Değerleri kontrol edin ve benzersiz bir ad seçin."
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "DRY izinli uzunluk"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY tabanı"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY çarpanı"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY aralığı"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "Sıklık cezası"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "En fazla çıktı belirteci"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "Varlık cezası"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "Tekrar aralığı"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "Tekrar cezası"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "Tohum"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "Sıcaklık"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "Yanıtı kalan bağlamla sınırlar."
+  },
+  "generation.min_p": {
+    "defaultMessage": "En yüksek olasılığa göre eşik."
+  },
+  "generation.name": {
+    "defaultMessage": "Ön ayar adı"
+  },
+  "generation.native": {
+    "defaultMessage": "Yerel model davranışı"
+  },
+  "generation.precise": {
+    "defaultMessage": "Kesin"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "Kullanılmış belirteçleri cezalandırır."
+  },
+  "generation.preset": {
+    "defaultMessage": "Ön ayar"
+  },
+  "generation.presets": {
+    "defaultMessage": "Ön ayarlarım"
+  },
+  "generation.remove": {
+    "defaultMessage": "Sil"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "Tekrar için taranan son belirteç sayısı."
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "1 üzeri değerler tekrarı azaltır."
+  },
+  "generation.reset": {
+    "defaultMessage": "Sıfırla"
+  },
+  "generation.save": {
+    "defaultMessage": "Kaydet"
+  },
+  "generation.saved": {
+    "defaultMessage": "Ayarlar kaydedildi. Sonraki istekte uygulanacak."
+  },
+  "generation.seed": {
+    "defaultMessage": "Tekrarlanabilir seçim için başlangıç değeri."
+  },
+  "generation.temperature": {
+    "defaultMessage": "Yüksek değer rastgeleliği artırır."
+  },
+  "generation.title": {
+    "defaultMessage": "Üretim ayarları"
+  },
+  "generation.top_k": {
+    "defaultMessage": "En olası K belirteci tutar."
+  },
+  "generation.top_p": {
+    "defaultMessage": "Toplam olasılığı sınırlar."
+  },
+  "generation.unsupported": {
+    "defaultMessage": "Sağlayıcı desteklemiyor"
+  },
+  "generation.update": {
+    "defaultMessage": "Güncelle"
   }
 }

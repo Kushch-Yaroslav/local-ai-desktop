@@ -7,11 +7,29 @@ import { Switch } from '../ui/switch';
 import { Button } from '../ui/button';
 import { GraphCanvas, kinds, type Kind, type Note } from './GraphCanvas';
 import { messages as m } from './messages';
+import { MemorySettings, type Config, type Memory } from './MemorySettings';
 import './graph.css';
 
+const relations = [
+  'part_of',
+  'related_to',
+  'depends_on',
+  'derived_from',
+  'supports',
+  'contradicts',
+  'supersedes',
+  'follows',
+  'resolves',
+  'causes',
+] as const;
+type Relation = (typeof relations)[number];
 type Graph = { id: number; title: string; count: number; sessions: number };
 type Library = {
   after?: number | null;
+  memory?: Memory;
+  older?: boolean;
+  historic?: boolean;
+  search?: boolean;
   automatic: boolean;
   graphs: Graph[];
   nodes: Note[];
@@ -22,9 +40,20 @@ type Action =
   | { action: 'list' | 'detach' | 'status' }
   | { action: 'automation'; enabled: boolean }
   | { action: 'attach' | 'delete'; id: number }
-  | { action: 'view'; id: number; after?: number }
+  | { action: 'view'; id: number; after?: number; before?: number }
+  | { action: 'configure'; id: number; config: Config; reset: boolean }
+  | { action: 'search'; id: number; query: string }
   | { action: 'create'; title: string }
-  | { action: 'add'; entry: { graph_id: number; kind: Kind; content: string; parents: number[] } };
+  | {
+      action: 'add';
+      entry: {
+        graph_id: number;
+        kind: Kind;
+        content: string;
+        parents: number[];
+        links?: Note['links'];
+      };
+    };
 
 async function request(sessionId: string, action: Action) {
   const client = await getAcpClient();
@@ -48,7 +77,8 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
   const [attached, setAttached] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
-  const [form, setForm] = useState<'create' | 'delete' | 'add'>();
+  const [form, setForm] = useState<'create' | 'delete' | 'add' | 'memory'>();
+  const [relation, setRelation] = useState<Relation>('part_of');
   const [parent, setParent] = useState<number>();
   const [kind, setKind] = useState<Kind>('goal');
   const [text, setText] = useState('');
@@ -64,6 +94,21 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
       try {
         const result = await request(sessionId, action);
         if (ticket !== seq.current) return;
+        if (action.action === 'search') {
+          setData((old) =>
+            old && old.selected === action.id
+              ? {
+                  ...old,
+                  nodes: result.nodes.sort((a, b) => a.id - b.id),
+                  search: true,
+                  older: false,
+                }
+              : old
+          );
+          setError(false);
+          return;
+        }
+        if (action.action === 'view' && action.before) result.historic = true;
         setAttached(result.active !== null);
         if (action.action !== 'status')
           setData((old) => {
@@ -72,7 +117,8 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
               return old;
             return {
               ...result,
-              nodes: result.nodes.length ? [...old.nodes, ...result.nodes] : old.nodes,
+              older: old.older || result.older || old.nodes.length + result.nodes.length > 400,
+              nodes: result.nodes.length ? [...old.nodes, ...result.nodes].slice(-400) : old.nodes,
             };
           });
         if (!background) setForm(undefined);
@@ -99,19 +145,31 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
     return () => clearInterval(timer);
   }, [open, idle, run, draft]);
   useEffect(() => {
-    if (!open || pending || form || error) return;
+    if (!open || pending || form || error || data?.historic || data?.search) return;
     const timer = setTimeout(
       () =>
         void run(
           data?.selected
-            ? { action: 'view', id: data.selected, after: data.nodes.at(-1)?.id }
+            ? {
+                action: 'view',
+                id: data.selected,
+                after:
+                  data.memory &&
+                  ((data.memory.consolidated < (data.nodes.at(-1)?.id ?? 0) &&
+                    data.memory.config.consolidate) ||
+                    (data.memory.config.enabled &&
+                      !data.memory.error &&
+                      data.memory.indexed < (graph?.count ?? 0)))
+                    ? undefined
+                    : data.nodes.at(-1)?.id,
+              }
             : { action: 'list' },
           true
         ),
       4000
     );
     return () => clearTimeout(timer);
-  }, [open, pending, form, error, data, run]);
+  }, [open, pending, form, error, data, run, graph?.count]);
 
   const selectDraft = draft?.select;
   useEffect(() => {
@@ -122,6 +180,7 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
   function add(id?: number) {
     setText('');
     setParent(id);
+    setRelation('part_of');
     setKind(data?.nodes.length ? 'fact' : 'goal');
     setForm('add');
   }
@@ -142,7 +201,13 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
     if (form === 'add' && graph)
       void run({
         action: 'add',
-        entry: { graph_id: graph.id, kind, content: text.trim(), parents: parent ? [parent] : [] },
+        entry: {
+          graph_id: graph.id,
+          kind,
+          content: text.trim(),
+          parents: parent && relation === 'part_of' ? [parent] : [],
+          ...(parent && relation !== 'part_of' ? { links: [{ target: parent, relation }] } : {}),
+        },
       });
   }
   return (
@@ -238,7 +303,18 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
             {graph && <p>{t(!draft && data?.automatic === false ? m.manual : m.hint)}</p>}
           </aside>
           <main>
-            {form ? (
+            {form === 'memory' && data?.memory && graph ? (
+              <MemorySettings
+                key={graph.id}
+                memory={data.memory}
+                count={graph.count}
+                pending={pending}
+                onClose={() => setForm(undefined)}
+                onSave={(config, reset) =>
+                  void run({ action: 'configure', id: graph.id, config, reset })
+                }
+              />
+            ) : form ? (
               <form
                 className="kg-form"
                 onSubmit={(e) => {
@@ -283,6 +359,19 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
                         </option>
                       ))}
                     </select>
+                    {parent && (
+                      <select
+                        aria-label={t(m.relation)}
+                        value={relation}
+                        onChange={(e) => setRelation(e.target.value as Relation)}
+                      >
+                        {relations.map((k) => (
+                          <option key={k} value={k}>
+                            {t(m[k])}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <textarea
                       autoFocus
                       maxLength={1500}
@@ -316,6 +405,37 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
                     </h3>
                     <small>{t(linked ? m.active : m.preview)}</small>
                   </div>
+                  {data.older && data.nodes.length > 0 && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void run({ action: 'view', id: graph.id, before: data.nodes[0].id })
+                      }
+                    >
+                      {t(m.older)}
+                    </Button>
+                  )}
+                  {(data.historic || data.search) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void run({ action: 'view', id: graph.id })}
+                    >
+                      {t(data.search ? m.back : m.newest)}
+                    </Button>
+                  )}
+                  {data.memory && linked && !draft && (
+                    <Button size="sm" variant="outline" onClick={() => setForm('memory')}>
+                      {t(m.memory)}
+                      {data.memory.config.enabled &&
+                        ' · ' +
+                          data.memory.indexed +
+                          '/' +
+                          graph.count +
+                          (data.memory.error ? ' !' : '')}
+                    </Button>
+                  )}
                   {linked && !draft && (
                     <Button size="sm" onClick={() => add()} disabled={pending}>
                       <Plus />
@@ -344,15 +464,27 @@ export function KnowledgeGraph({ sessionId = '', idle = false, draft }: GraphPro
                 </header>
                 {data.nodes.length ? (
                   <GraphCanvas
-                    key={graph.id}
+                    key={
+                      graph.id +
+                      '-' +
+                      (data.historic ? data.nodes.at(-1)?.id : 'live') +
+                      '-' +
+                      String(data.search)
+                    }
                     nodes={data.nodes}
+                    onJump={(id) => void run({ action: 'view', id: graph.id, before: id + 1 })}
+                    onSearch={
+                      linked && !draft
+                        ? (query) => void run({ action: 'search', id: graph.id, query })
+                        : undefined
+                    }
                     attached={!!linked && !draft}
                     onAdd={add}
                   />
                 ) : (
                   <div className="kg-empty">
                     <Network />
-                    {t(m.noNodes)}
+                    {t(data.search ? m.noMatches : m.noNodes)}
                   </div>
                 )}
               </>

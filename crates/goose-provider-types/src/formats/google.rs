@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use crate::conversation::token_usage::{ProviderUsage, Usage};
 use crate::documents::{
     document_media_type_is_supported, unsupported_document_text, UNSUPPORTED_MEDIA_TYPE_REASON,
@@ -636,7 +637,8 @@ struct ThinkingConfig {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GoogleRequest<'a> {
-    system_instruction: SystemInstruction<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    system_instruction: Option<SystemInstruction<'a>>,
     contents: Vec<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tools: Option<ToolsWrapper>,
@@ -744,6 +746,10 @@ pub fn create_request_with_thinking_budget(
     create_request_impl(model_config, system, messages, tools, thinking_budget)
 }
 
+pub fn supports_temperature(model: &ModelConfig) -> bool {
+    !model.model_name.to_lowercase().starts_with("gemini-3")
+}
+
 fn create_request_impl(
     model_config: &ModelConfig,
     system: &str,
@@ -760,12 +766,9 @@ fn create_request_impl(
     };
 
     let thinking_config = get_thinking_config(model_config, thinking_budget);
-    let temperature = (!model_config
-        .model_name
-        .to_lowercase()
-        .starts_with("gemini-3"))
-    .then(|| model_config.temperature.map(|t| t as f64))
-    .flatten();
+    let temperature = supports_temperature(model_config)
+        .then(|| model_config.temperature.map(|t| t as f64))
+        .flatten();
 
     let generation_config = Some(GenerationConfig {
         temperature,
@@ -774,9 +777,9 @@ fn create_request_impl(
     });
 
     let request = GoogleRequest {
-        system_instruction: SystemInstruction {
+        system_instruction: (!system.is_empty()).then_some(SystemInstruction {
             parts: [TextPart { text: system }],
-        },
+        }),
         contents: format_messages(
             messages,
             model_config
@@ -788,7 +791,19 @@ fn create_request_impl(
         generation_config,
     };
 
-    Ok(serde_json::to_value(request)?)
+    let mut payload = serde_json::to_value(request)?;
+    for (key, wire) in [
+        ("top_k", "topK"),
+        ("top_p", "topP"),
+        ("seed", "seed"),
+        ("presence_penalty", "presencePenalty"),
+        ("frequency_penalty", "frequencyPenalty"),
+    ] {
+        if let Some(value) = model_config.request_param::<Value>(key) {
+            payload["generationConfig"][wire] = value;
+        }
+    }
+    Ok(payload)
 }
 
 #[cfg(test)]

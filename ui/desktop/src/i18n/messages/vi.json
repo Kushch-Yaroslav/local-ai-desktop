@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "Tối thiểu"
+  },
+  "generation.advanced": {
+    "defaultMessage": "Cài đặt nâng cao"
+  },
+  "generation.agentic": {
+    "defaultMessage": "Tác nhân"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "Chống lặp"
+  },
+  "generation.applied": {
+    "defaultMessage": "Đã áp dụng"
+  },
+  "generation.apply": {
+    "defaultMessage": "Áp dụng"
+  },
+  "generation.balanced": {
+    "defaultMessage": "Cân bằng"
+  },
+  "generation.busy": {
+    "defaultMessage": "Đã lưu cài đặt. Quá trình hiện tại không thay đổi. Cài đặt mới áp dụng từ yêu cầu tiếp theo."
+  },
+  "generation.creative": {
+    "defaultMessage": "Sáng tạo"
+  },
+  "generation.custom": {
+    "defaultMessage": "Tùy chỉnh"
+  },
+  "generation.default": {
+    "defaultMessage": "Mặc định của mô hình"
+  },
+  "generation.description": {
+    "defaultMessage": "Bỏ danh tính ứng dụng và thông tin môi trường bổ sung. Chỉ áp dụng cho phiên mới."
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "Độ dài được lặp mà không bị phạt."
+  },
+  "generation.dry_base": {
+    "defaultMessage": "Cơ số cao phạt nặng hơn với chuỗi lặp dài."
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "Giảm chuỗi lặp. Đặt 0 để tắt DRY."
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "Số token gần nhất cần kiểm tra chuỗi lặp."
+  },
+  "generation.duplicate": {
+    "defaultMessage": "Nhân bản"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "Xuất JSON"
+  },
+  "generation.failure": {
+    "defaultMessage": "Không thể tải hoặc lưu cài đặt."
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "Tăng mức phạt mỗi lần xuất hiện."
+  },
+  "generation.hint": {
+    "defaultMessage": "Chỉ hiện tham số được hỗ trợ. Để trống để dùng mặc định của mô hình."
+  },
+  "generation.importJson": {
+    "defaultMessage": "Nhập JSON"
+  },
+  "generation.invalid": {
+    "defaultMessage": "Kiểm tra giá trị và dùng tên riêng biệt."
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "Độ dài cho phép DRY"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "Cơ số DRY"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "Hệ số DRY"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "Cửa sổ DRY"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "Phạt tần suất"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "Số token đầu ra tối đa"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "Phạt hiện diện"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "Cửa sổ lặp"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "Phạt lặp"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "Hạt giống"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "Nhiệt độ"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "Giới hạn câu trả lời theo ngữ cảnh còn lại."
+  },
+  "generation.min_p": {
+    "defaultMessage": "Ngưỡng so với xác suất cao nhất."
+  },
+  "generation.name": {
+    "defaultMessage": "Tên cấu hình"
+  },
+  "generation.native": {
+    "defaultMessage": "Chế độ gốc của mô hình"
+  },
+  "generation.precise": {
+    "defaultMessage": "Chính xác"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "Phạt token đã xuất hiện."
+  },
+  "generation.preset": {
+    "defaultMessage": "Cấu hình"
+  },
+  "generation.presets": {
+    "defaultMessage": "Cấu hình của tôi"
+  },
+  "generation.remove": {
+    "defaultMessage": "Xóa"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "Số token gần nhất cần kiểm tra."
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "Giá trị trên 1 hạn chế lặp."
+  },
+  "generation.reset": {
+    "defaultMessage": "Đặt lại"
+  },
+  "generation.save": {
+    "defaultMessage": "Lưu"
+  },
+  "generation.saved": {
+    "defaultMessage": "Đã lưu cài đặt cho yêu cầu tiếp theo."
+  },
+  "generation.seed": {
+    "defaultMessage": "Giá trị ban đầu để tái tạo kết quả lấy mẫu."
+  },
+  "generation.temperature": {
+    "defaultMessage": "Giá trị cao tăng tính ngẫu nhiên."
+  },
+  "generation.title": {
+    "defaultMessage": "Cài đặt sinh văn bản"
+  },
+  "generation.top_k": {
+    "defaultMessage": "Giữ K token có xác suất cao nhất."
+  },
+  "generation.top_p": {
+    "defaultMessage": "Giới hạn xác suất tích lũy."
+  },
+  "generation.unsupported": {
+    "defaultMessage": "Nhà cung cấp không hỗ trợ"
+  },
+  "generation.update": {
+    "defaultMessage": "Cập nhật"
   }
 }

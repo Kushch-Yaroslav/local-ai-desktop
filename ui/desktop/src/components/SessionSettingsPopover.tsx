@@ -1,3 +1,4 @@
+import { GenerationSettings } from './GenerationSettings';
 // Modified for Local AI Desktop: acknowledge reasoning settings and explain request timing.
 import { toast } from 'react-toastify';
 import { acpReadConfig } from '../acp/config';
@@ -816,6 +817,19 @@ export default function SessionSettingsPopover({
               <p className="mb-3 text-[11px] text-text-secondary">
                 {intl.formatMessage(messages.defaultScope)}
               </p>
+              {sessionId ? (
+                <GenerationSettings
+                  key={JSON.stringify([sessionId, providerId, model])}
+                  sessionId={sessionId}
+                  running={!!(snapshot?.activePromptAttemptId || snapshot?.activeRunId)}
+                />
+              ) : onDraftChange ? (
+                <GenerationSettings
+                  sessionId={null}
+                  initial={draft?.generation}
+                  onApply={(generation) => onDraftChange({ ...draft, generation })}
+                />
+              ) : null}
               {reasoningControls.status === 'unknown' && (
                 <p role="status" title={managedCapabilities?.reasoning?.diagnostic} className="mb-2 text-[11px] text-text-secondary">
                   {intl.formatMessage(managedCapabilities?.reasoning?.diagnostic === 'runtime' ? messages.reasoningRuntime : managedCapabilities?.reasoning?.diagnostic === 'template' ? messages.reasoningTemplate : managedCapabilities?.reasoning?.diagnostic === 'metadata' ? messages.reasoningMetadata : messages.reasoningUnknown)}

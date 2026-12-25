@@ -1429,6 +1429,25 @@ async function startDesktopHostBackend(workingDir: string): Promise<GooseServeLe
       tls: true,
       env: {
         GOOSE_PATH_ROOT: appConfig.GOOSE_PATH_ROOT as string | undefined,
+        // Modified for Local AI Desktop: the backend owns the CPU worker, never the renderer.
+        ...(process.platform === 'linux' ||
+        (process.platform === 'win32' &&
+          app.isPackaged &&
+          fsSync.existsSync(path.join(process.resourcesPath, 'llama', 'llama-server.exe')) &&
+          fsSync.existsSync(path.join(process.resourcesPath, 'Qwen3-Embedding-0.6B-Q8_0.gguf')))
+          ? {
+              LAD_GRAPH_SERVER: app.isPackaged
+                ? path.join(
+                    process.resourcesPath,
+                    'llama',
+                    process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'
+                  )
+                : path.resolve(app.getAppPath(), '../../runtime/llama/llama-server'),
+              LAD_GRAPH_MODEL: app.isPackaged
+                ? path.join(process.resourcesPath, 'Qwen3-Embedding-0.6B-Q8_0.gguf')
+                : path.resolve(app.getAppPath(), '../../.local-work/embeddings/Qwen3-Embedding-0.6B-Q8_0.gguf'),
+            }
+          : {}),
         GOOSE_TOR_ONLY: torOnlySettings.torOnlyEnabled ? '1' : '0',
         GOOSE_TOR_SOCKS5H: torOnlySettings.torSocks5hProxy,
         ...(torOnlySettings.torOnlyEnabled

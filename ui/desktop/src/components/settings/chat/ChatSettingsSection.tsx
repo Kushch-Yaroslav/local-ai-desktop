@@ -1,3 +1,5 @@
+// Modified for Local AI Desktop: session inference settings.
+import { NativeModelToggle } from './NativeModelToggle';
 import { ModeSection } from '../mode/ModeSection';
 import { DictationSettings } from '../dictation/DictationSettings';
 import { SecurityToggle } from '../security/SecurityToggle';
@@ -41,6 +43,7 @@ export default function ChatSettingsSection() {
         </CardHeader>
         <CardContent className="px-2">
           <ModeSection />
+          <NativeModelToggle />
         </CardContent>
       </Card>
 

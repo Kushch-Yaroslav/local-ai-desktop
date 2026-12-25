@@ -543,11 +543,11 @@ export default function BaseChat({
 
   return (
     <div className="h-full flex flex-col min-h-0 relative">
-      <div className="absolute right-24 top-3 z-10 max-w-[calc(100%-7rem)] pointer-events-none">
+      <div className="absolute right-24 top-9 z-10 max-w-[calc(100%-7rem)] pointer-events-none">
         <MemoryMonitor />
       </div>
       {!isSubagentSession && (
-        <div className="absolute right-3 top-8 z-[100] flex gap-1">
+        <div className="absolute right-3 top-9 z-[30] flex gap-1">
           {isActiveSession && sessionLoaded && !isExternalBackendWindow() && !isRemoteArchiveOnlyWindow() && (
             <KnowledgeGraph key={sessionId} sessionId={sessionId} idle={chatState === ChatState.Idle} />
           )}
@@ -579,7 +579,8 @@ export default function BaseChat({
 
               <ScrollArea
                 ref={scrollRef}
-                className={`flex-1 min-h-0 relative ${contentClassName}`}
+                className={`chat-scroll-area flex-1 min-h-0 relative ${contentClassName}`}
+                type="auto"
                 autoScroll
                 onDrop={handleDrop}
                 onDragOver={handleDragOver}

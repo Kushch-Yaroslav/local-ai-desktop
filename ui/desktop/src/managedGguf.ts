@@ -35,6 +35,7 @@ import type {
   GgufDiscoveryProgress,
 } from './ggufTypes';
 import { inspectGguf } from './ggufMetadata';
+import { compatibleChatTemplate } from './ggufChatTemplate';
 import { collectRuntimeContextEstimate } from './contextDiscovery/contextEstimate';
 import {
   getGpuIdentity,
@@ -1726,6 +1727,7 @@ export class ManagedGguf {
     const id = profile.id!;
     let logStart = 0;
     let strataLaunch: Awaited<ReturnType<typeof createStrataLaunch>> | undefined;
+    let templateDirectory: string | undefined;
     try {
       await this.stopChild();
       this.publish({ phase: 'validating', profileId: id });
@@ -1750,6 +1752,16 @@ export class ManagedGguf {
         ? ['--ctx-size', String(profile.context), '--cache-type-k', profile.cacheK ?? 'q8_0',
            '--cache-type-v', profile.cacheK ?? 'q8_0']
         : buildArguments(launchConfiguration, port, capabilities);
+      if (!profile.chatTemplate && capabilities?.flags.includes('--chat-template-file')) {
+        const metadata = await readSpeculativeMetadata(profile.model).catch(() => undefined);
+        const template = compatibleChatTemplate(metadata?.chatTemplate);
+        if (template) {
+          templateDirectory = await fs.mkdtemp(path.join(this.root, 'gguf-template-'));
+          const templatePath = path.join(templateDirectory, 'chat.jinja');
+          await fs.writeFile(templatePath, template, { mode: 0o600 });
+          args.push('--chat-template-file', templatePath);
+        }
+      }
       if (args.includes('--kv-unified') && capabilities?.flags.includes('--slot-save-path')) {
         const slotDirectory = path.join(this.root, 'runtime-slots');
         await fs.mkdir(slotDirectory, { recursive: true, mode: 0o700 });
@@ -1956,6 +1968,10 @@ export class ManagedGguf {
             }
       );
       throw error;
+    } finally {
+      if (templateDirectory) {
+        await fs.rm(templateDirectory, { recursive: true, force: true }).catch(() => {});
+      }
     }
   }
   private async stopChild() {

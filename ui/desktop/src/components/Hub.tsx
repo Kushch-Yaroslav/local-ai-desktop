@@ -27,6 +27,8 @@ import { configureNewChatSession } from '../acp/newChatSettings';
 import { ChatInputCard } from './ChatInputCard';
 import { ChatState } from '../types/chatState';
 import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
+import { generationMessages } from './generationMessages';
 import { View, ViewOptions } from '../utils/navigationUtils';
 import { useConfig } from './ConfigContext';
 import { getEffectiveWorkingDir, getInitialWorkingDir } from '../utils/workingDir';
@@ -214,7 +216,12 @@ export default function Hub({
       const session = preparedSession.current ?? (await createSession(dir, sessionOptions));
       if (userSelectedWorkingDirRef.current) await acpUpdateWorkingDir(session.id, dir);
       preparedSession.current = session;
-      const configuredSession = await configureNewChatSession(session, newChatSettings);
+      const configuredSession = await configureNewChatSession(session, newChatSettings, (skipped) => {
+        const labels = skipped.map((field) =>
+          intl.formatMessage(generationMessages[`label_${field}`])
+        );
+        toast.warn(`${intl.formatMessage(generationMessages.unsupported)} · ${labels.join(', ')}`);
+      });
       // The explicit scope was acknowledged above after session creation. Preserve
       // it in the initial UI snapshot as well as the backend extension state.
       if (userSelectedWorkingDirRef.current) {
@@ -316,10 +323,10 @@ export default function Hub({
           browserMode === 'expanded' && 'hidden'
         )}
       >
-        <div className="absolute right-24 top-3 z-10 max-w-[calc(100%-6rem)]">
+        <div className="absolute right-24 top-9 z-10 max-w-[calc(100%-6rem)]">
           <MemoryMonitor />
         </div>
-        <div className="absolute right-3 top-8 z-[100] flex gap-1">
+        <div className="absolute right-3 top-9 z-[30] flex gap-1">
           {!isExternalBackendWindow() && !isRemoteArchiveOnlyWindow() && (
             <KnowledgeGraph draft={{ id: graphId, select: setGraphId }} />
           )}

@@ -302,3 +302,18 @@
     overflow: auto;
   }
 }
+.kg .kg-tools input[type='checkbox'],
+.kg .kg-form input[type='checkbox'] {
+  width: auto;
+  margin-right: 6px;
+}
+.kg .kg-form label {
+  font-size: 13px;
+}
+.kg .kg-form small {
+  overflow-wrap: anywhere;
+}
+.kg .kg-tools select {
+  max-width: 140px;
+  background: var(--paper);
+}

@@ -7,6 +7,11 @@ import {
   type SessionExtension,
 } from '../../acp/session-extensions';
 import { addToAgent, removeFromAgent } from '../settings/extensions/agent-api';
+import {
+  isLiveBrowserPanelActive,
+  LIVE_BROWSER_EXTENSION_NAME,
+  stopLiveBrowserRuntime,
+} from '../liveBrowser/liveBrowserExtension';
 import { defineMessages, useIntl } from '../../i18n';
 import { AppEvents } from '../../constants/events';
 import { ExtensionMenu } from './ExtensionMenu';
@@ -368,6 +373,15 @@ function SessionExtensionsMenu({ sessionId }: { sessionId: string }) {
             sessionId,
             true
           );
+          if (
+            extensionConfig.name === LIVE_BROWSER_EXTENSION_NAME &&
+            !isLiveBrowserPanelActive()
+          ) {
+            // The session no longer has the browser_* tools; stop the Node
+            // runtime instead of leaving it behind. The wiring hook and the
+            // panel bootstrap restart it if the extension comes back.
+            void stopLiveBrowserRuntime();
+          }
         } else {
           await addToAgent(extensionConfig, sessionId, true);
         }

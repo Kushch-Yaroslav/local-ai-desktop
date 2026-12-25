@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 // Modified for Local AI Desktop: filter historical browser pixels using current chat policy.
 use anyhow::Result;
 use goose_providers::errors::ProviderError;
@@ -219,7 +220,7 @@ pub(crate) fn prepare_tools_for_provider(
     system_prompt: String,
     model_config: &ModelConfig,
 ) -> (Vec<Tool>, Vec<Tool>, String) {
-    if model_config.toolshim {
+    if model_config.toolshim && !tools.is_empty() {
         let system_prompt = modify_system_prompt_for_tool_json(&system_prompt, &tools);
         (Vec::new(), tools, system_prompt)
     } else {

@@ -327,7 +327,7 @@ export default function ConnectDialog({ open, onOpenChange }: ConnectDialogProps
                           id="share-directory"
                           value={workingDir}
                           onChange={(event) => setWorkingDir(event.target.value)}
-                          placeholder="/home/user/projects"
+                          placeholder="/home/yaroslav/projects"
                         />
                         <Button variant="outline" onClick={chooseDirectory}>
                           Выбрать
@@ -407,7 +407,7 @@ export default function ConnectDialog({ open, onOpenChange }: ConnectDialogProps
                       id="lan-remote-directory"
                       value={remoteWorkingDir}
                       onChange={(event) => setRemoteWorkingDir(event.target.value)}
-                      placeholder="/home/user/projects"
+                      placeholder="/home/yaroslav/projects"
                     />
                   </div>
                 )}

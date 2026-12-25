@@ -8,6 +8,7 @@ import {
   removeConfigExtension,
   setConfigExtensionEnabled,
 } from '../acp/extensions';
+import { stopLiveBrowserRuntimeIfDisabled } from './liveBrowser/liveBrowserExtension';
 import { pruneDeprecatedBundledExtensions, syncBundledExtensions } from './settings/extensions';
 import { nameToKey } from './settings/extensions/utils';
 import type { ExtensionConfig } from '../types/extensions';
@@ -131,6 +132,11 @@ export const ConfigProvider: React.FC<ConfigProviderProps> = ({ children }) => {
   const setExtensionEnabled = useCallback(
     async (configKey: string, enabled: boolean) => {
       await setConfigExtensionEnabled(configKey, enabled);
+      // Disabling the Live Browser extension must also stop its Node runtime;
+      // for any other extension this is a no-op (config still enabled).
+      if (!enabled) {
+        await stopLiveBrowserRuntimeIfDisabled();
+      }
       await reloadConfig();
       await refreshExtensions();
     },

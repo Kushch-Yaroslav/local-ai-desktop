@@ -4,6 +4,21 @@ use serde::{Deserialize, Serialize};
 
 pub(super) const CARD_PREFIX: &str = "lad-browser-attachment:v1:";
 const KEY: &str = "live_browser.v1";
+/// The MCP extension that provides the browser_* tools. The context block
+/// injected by `prepare` references those tools, so it must only be emitted
+/// while the extension is part of the agent's effective selection.
+pub(super) const LIVE_BROWSER_EXTENSION: &str = "local-ai-live-browser";
+
+/// Mirror of the agent's effective extension selection: the session's stored
+/// state when present, otherwise the globally configured extensions. When the
+/// Live Browser extension is disabled (config toggle or per-session removal),
+/// the browser_* tools disappear and the context block would only point the
+/// model at tools it cannot call.
+fn live_browser_enabled(session: &Session) -> bool {
+    EnabledExtensionsState::extensions_or_default(Some(&session.extension_data), Config::global())
+        .iter()
+        .any(|extension| extension.name() == LIVE_BROWSER_EXTENSION)
+}
 // Serialize bounded registry read/merge/write, including concurrent steer requests.
 static REGISTRY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 #[derive(Serialize, Deserialize)]
@@ -273,7 +288,11 @@ pub(super) async fn prepare(
     let projects=roots.iter().enumerate().map(|(index,root)|serde_json::json!({"root":root,"role":if index==0 {"primary"} else {"secondary"},"active":index==0})).collect::<Vec<_>>();
     let project = serde_json::json!({"projectId": session.project_id, "roots": roots, "projects":projects, "selectionSource": selected.map(|scope|scope.source),
         "scopeNote":"Configured project roots only. This metadata does not grant filesystem permissions; obey Goose tool approvals."});
-    message = message.with_content(MessageContent::Text(RmcpTextContent::new(format!("Live Browser conversation_id: {session_id}. Always pass this ID to browser_* tools, independently of UI focus. Project scope: {project}. When a project root is selected, use the permitted Goose tools to investigate its source files using the supplied DOM anchors, CSS, URL and geometry. For a sufficiently clear fix request, make the change inside that project and inspect the same browser Page. Do not ask for a path already provided here. Missing or ambiguous defect intent may still require clarification; evidence is not proof of source mapping.")).with_annotations(audience())));
+    // Only point the model at browser_* tools while the Live Browser
+    // extension is actually part of this session's effective selection.
+    if live_browser_enabled(&session) {
+        message = message.with_content(MessageContent::Text(RmcpTextContent::new(format!("Live Browser conversation_id: {session_id}. Always pass this ID to browser_* tools, independently of UI focus. Project scope: {project}. When a project root is selected, use the permitted Goose tools to investigate its source files using the supplied DOM anchors, CSS, URL and geometry. For a sufficiently clear fix request, make the change inside that project and inspect the same browser Page. Do not ask for a path already provided here. Missing or ambiguous defect intent may still require clarification; evidence is not proof of source mapping.")).with_annotations(audience())));
+    }
     for id in references {
         let value = stored.get(&id).ok_or_else(|| {
             agent_client_protocol::Error::invalid_params()
@@ -311,6 +330,40 @@ pub(super) async fn prepare(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A minimal Live Browser MCP registration for session fixtures.
+    fn live_browser_extension() -> ExtensionConfig {
+        ExtensionConfig::StreamableHttp {
+            name: LIVE_BROWSER_EXTENSION.into(),
+            description: String::new(),
+            uri: "http://127.0.0.1:9/mcp".into(),
+            envs: crate::agents::extension::Envs::new(std::collections::HashMap::new()),
+            env_keys: vec![],
+            headers: std::collections::HashMap::new(),
+            timeout: None,
+            socket: None,
+            client_id: None,
+            client_secret_key: None,
+            scopes: vec![],
+            bundled: None,
+            available_tools: vec![],
+        }
+    }
+
+    /// Pins the session's extension selection so the conversation-id gate
+    /// does not depend on the ambient global config (other tests in the
+    /// acp::server suite mutate GOOSE_PATH_ROOT).
+    async fn select_extensions(
+        manager: &SessionManager,
+        session_id: &str,
+        extensions: Vec<ExtensionConfig>,
+    ) {
+        manager
+            .set_extension_state(session_id, &EnabledExtensionsState::new(extensions))
+            .await
+            .unwrap();
+    }
+
     #[tokio::test]
     async fn old_attachment_cannot_silently_switch_projects_and_policy_is_persisted() {
         let data = tempfile::tempdir().unwrap();
@@ -355,6 +408,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn conversation_id_context_only_when_extension_is_selected() {
+        let data = tempfile::tempdir().unwrap();
+        let manager = SessionManager::new(data.path().to_path_buf());
+        let enabled = manager
+            .create_session(
+                data.path().to_path_buf(),
+                "Enabled".into(),
+                SessionType::User,
+                GooseMode::Approve,
+            )
+            .await
+            .unwrap();
+        let disabled = manager
+            .create_session(
+                data.path().to_path_buf(),
+                "Disabled".into(),
+                SessionType::User,
+                GooseMode::Approve,
+            )
+            .await
+            .unwrap();
+        let live_browser = live_browser_extension();
+        select_extensions(&manager, &enabled.id, vec![live_browser.clone()]).await;
+        select_extensions(&manager, &disabled.id, vec![]).await;
+        let prompt = [ContentBlock::Text(TextContent::new("Analyze"))];
+        let message = prepare(&manager, &enabled.id, &prompt, None).await.unwrap();
+        assert!(format!("{:?}", message.agent_visible_content())
+            .contains("Live Browser conversation_id"));
+        let message = prepare(&manager, &disabled.id, &prompt, None)
+            .await
+            .unwrap();
+        assert!(!format!("{:?}", message.agent_visible_content())
+            .contains("Live Browser conversation_id"));
+    }
+
+    #[tokio::test]
     async fn attachments_survive_reload_truncate_and_fork_without_leaking_to_other_chats() {
         let data = tempfile::tempdir().unwrap();
         let manager = SessionManager::new(data.path().to_path_buf());
@@ -368,6 +457,7 @@ mod tests {
             )
             .await
             .unwrap();
+        select_extensions(&manager, &session.id, vec![live_browser_extension()]).await;
         let id = Uuid::new_v4().to_string();
         let prompt = vec![
             ContentBlock::Text(TextContent::new("Fix this")),

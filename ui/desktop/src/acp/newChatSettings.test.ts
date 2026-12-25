@@ -7,7 +7,26 @@ vi.mock('./chatSessionStore', () => ({ acpChatSessionActions: { setSessionMetada
 import { configureNewChatSession } from './newChatSettings';
 const session = { id: 'new-session', model_config: { model_name: 'local-gguf', toolshim: false } } as Session;
 describe('first-message session configuration barrier', () => {
+  it('applies compatible generation settings and reports skipped fields before the first prompt', async () => {
+    const report = vi.fn();
+    request.mockReset().mockResolvedValueOnce({ ranges: { temperature: [0, 2, false] } })
+      .mockResolvedValueOnce({ applied: { preset: 'custom', values: { temperature: 0.35 } } });
+    await configureNewChatSession(session, {
+      generation: { preset: 'custom', values: { temperature: 0.35, top_k: 30 } },
+    }, report);
+    expect(request).toHaveBeenNthCalledWith(1, '_local_ai/generation', {
+      sessionId: session.id,
+      apply: undefined,
+    });
+    expect(request).toHaveBeenNthCalledWith(2, '_local_ai/generation', {
+      sessionId: session.id,
+      apply: { preset: 'custom', values: { temperature: 0.35 } },
+    });
+    expect(report).toHaveBeenCalledWith(['top_k']);
+  });
+
   it('awaits permission mode before effort, then releases the configured session', async () => {
+    request.mockReset();
     const order: string[] = [];
     request.mockImplementation(async (method) => { order.push(String(method)); return {configOptions:[{id:'thinking_effort',currentValue:'low'}]}; });
     const result = await configureNewChatSession(session, { mode: 'approve', effort: 'low' });

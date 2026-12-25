@@ -3,6 +3,8 @@ const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 const { resolve } = require('path');
 
+// Modified for Local AI Desktop: include only the verified local graph model, never the whole cache.
+const graphModel = resolve(__dirname, '../../.local-work/embeddings/Qwen3-Embedding-0.6B-Q8_0.gguf');
 const isLinuxVulkanBuild = process.env.GOOSE_DESKTOP_LINUX_VARIANT === 'vulkan';
 const isWindowsConnectClientBuild = process.env.ELECTRON_PLATFORM === 'win32';
 
@@ -14,6 +16,7 @@ let cfg = {
   extraResource: [
     'src/bin',
     'src/images',
+    ...(!isWindowsConnectClientBuild && require('node:fs').existsSync(graphModel) ? [graphModel] : []),
     // Live Browser runtime: self-contained Node bundle + playwright-core data files
     // (resolved at runtime relative to the bundle location).
     'live-browser/dist/live-browser',

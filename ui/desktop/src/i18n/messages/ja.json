@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "最小"
+  },
+  "generation.advanced": {
+    "defaultMessage": "詳細設定"
+  },
+  "generation.agentic": {
+    "defaultMessage": "エージェント用"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "ループ抑制"
+  },
+  "generation.applied": {
+    "defaultMessage": "適用中"
+  },
+  "generation.apply": {
+    "defaultMessage": "適用"
+  },
+  "generation.balanced": {
+    "defaultMessage": "バランス"
+  },
+  "generation.busy": {
+    "defaultMessage": "生成設定を保存しました。現在の生成はそのまま続き、次のリクエストから適用されます。"
+  },
+  "generation.creative": {
+    "defaultMessage": "創造的"
+  },
+  "generation.custom": {
+    "defaultMessage": "カスタム"
+  },
+  "generation.default": {
+    "defaultMessage": "モデルの既定値"
+  },
+  "generation.description": {
+    "defaultMessage": "アプリの人格や追加の環境情報を挿入しません。新規セッションにのみ適用されます。"
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "罰則なしで繰り返せる長さ。"
+  },
+  "generation.dry_base": {
+    "defaultMessage": "大きいほど長い反復を強く抑えます。"
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "連続した反復の抑制強度。0 で無効。"
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "反復列を調べる直近のトークン数。"
+  },
+  "generation.duplicate": {
+    "defaultMessage": "複製"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "JSON に書き出す"
+  },
+  "generation.failure": {
+    "defaultMessage": "設定を読み込みまたは保存できませんでした。"
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "出現回数に応じて罰則を強めます。"
+  },
+  "generation.hint": {
+    "defaultMessage": "対応項目のみ表示します。空欄はモデルの既定値を使います。"
+  },
+  "generation.importJson": {
+    "defaultMessage": "JSON を読み込む"
+  },
+  "generation.invalid": {
+    "defaultMessage": "値と名前の重複を確認してください。"
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "DRY 許容長"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY 底数"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY 倍率"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY 検出範囲"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "頻度ペナルティ"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "最大出力トークン数"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "出現ペナルティ"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "反復検出範囲"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "反復ペナルティ"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "シード"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "温度"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "残りのコンテキスト内で応答長を制限します。"
+  },
+  "generation.min_p": {
+    "defaultMessage": "最高確率に対する比率で候補を絞ります。"
+  },
+  "generation.name": {
+    "defaultMessage": "プリセット名"
+  },
+  "generation.native": {
+    "defaultMessage": "モデルのネイティブモード"
+  },
+  "generation.precise": {
+    "defaultMessage": "高精度"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "出現済みのトークンを抑えます。"
+  },
+  "generation.preset": {
+    "defaultMessage": "プリセット"
+  },
+  "generation.presets": {
+    "defaultMessage": "マイプリセット"
+  },
+  "generation.remove": {
+    "defaultMessage": "削除"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "反復を調べる直近のトークン数。"
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "1 を超えると反復を抑えます。"
+  },
+  "generation.reset": {
+    "defaultMessage": "リセット"
+  },
+  "generation.save": {
+    "defaultMessage": "保存"
+  },
+  "generation.saved": {
+    "defaultMessage": "生成設定を保存しました。次のリクエストから適用されます。"
+  },
+  "generation.seed": {
+    "defaultMessage": "再現用の乱数の初期値。"
+  },
+  "generation.temperature": {
+    "defaultMessage": "高いほどランダムになります。"
+  },
+  "generation.title": {
+    "defaultMessage": "生成設定"
+  },
+  "generation.top_k": {
+    "defaultMessage": "確率の高い上位 K 個に絞ります。"
+  },
+  "generation.top_p": {
+    "defaultMessage": "累積確率で候補を絞ります。"
+  },
+  "generation.unsupported": {
+    "defaultMessage": "プロバイダーが未対応"
+  },
+  "generation.update": {
+    "defaultMessage": "更新"
   }
 }

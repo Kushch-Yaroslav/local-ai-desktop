@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 //! Makes filesystem skills available to inference and slash commands.
 
 use std::path::{Path, PathBuf};
@@ -303,8 +304,22 @@ impl Operation<Session, GooseEffect> for SkillOperation {
         ])
     }
 
-    async fn inference_tools(&self, _session: &Session) -> Result<Vec<Tool>> {
-        Ok(vec![skill_tool()?])
+    async fn inference_tools(&self, session: &Session) -> Result<Vec<Tool>> {
+        let mut tool = skill_tool()?;
+        if session.native_mode() {
+            let mut description =
+                String::from("Load a skill by name or a supporting file by path.");
+            for skill in crate::skills::discover_skills(Some(&session.working_dir)) {
+                if matches!(
+                    skill.source_type,
+                    SourceType::Skill | SourceType::BuiltinSkill
+                ) {
+                    description.push_str(&format!("\n- {}", skill.name));
+                }
+            }
+            tool.description = Some(description.into());
+        }
+        Ok(vec![tool])
     }
 
     async fn prompt_parts(
@@ -312,6 +327,9 @@ impl Operation<Session, GooseEffect> for SkillOperation {
         session: &Session,
         _conversation: &Conversation,
     ) -> Result<Vec<(String, String)>> {
+        if session.native_mode() {
+            return Ok(Vec::new());
+        }
         Ok(skill_instructions(&session.working_dir)
             .map(|instructions| ("skills".to_string(), instructions))
             .into_iter()

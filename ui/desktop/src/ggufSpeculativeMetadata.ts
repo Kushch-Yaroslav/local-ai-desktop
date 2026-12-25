@@ -3,6 +3,7 @@ import { open, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 export interface SpeculativeMetadata {
   values: Record<string, string | number | boolean>;
+  chatTemplate?: string;
   thinkingToggle?: boolean;
   nativeQwenEfforts?: boolean;
   supportedEfforts?: Array<'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'>;
@@ -124,6 +125,7 @@ export async function readSpeculativeMetadata(file: string): Promise<Speculative
       const item = await value(type, digest);
       if (digest) result.tokenizer[key] = digest.digest('hex');
       if (key === 'tokenizer.chat_template' && typeof item === 'string') {
+        result.chatTemplate = item;
         result.reasoningControlsPresent = /\b(?:enable_thinking|reasoning_effort)\b/.test(item);
         const explicitToggle = /\bif\s+(?:not\s+)?enable_thinking\b|\benable_thinking\s+is\s+(?:not\s+)?defined\b/.test(item);
         const guard = /resolved_reasoning_effort\s+not\s+in\s*\(([^)]*)\)/.exec(item)?.[1] ?? '';

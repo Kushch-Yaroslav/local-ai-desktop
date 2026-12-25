@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 import { managedProviderHeaders } from '../ggufProviderCapabilities';
 // Local AI Desktop: register lightweight endpoints with the existing Goose provider store.
 import type { GgufProfile } from '../ggufTypes';
@@ -35,7 +36,7 @@ export async function registerLocalProfile(profile: GgufProfile): Promise<GgufPr
     models: ['local-gguf'],
     supports_streaming: true,
     preserves_thinking: true,
-    headers: managedProviderHeaders(capabilities),
+    headers: { ...managedProviderHeaders(capabilities), 'X-Local-AI-Sampling': profile.engine === 'strata' ? 'strata' : 'llama.cpp' },
     toolshim: false,
   };
   if (profile.providerId && profile.providerId !== 'local') {

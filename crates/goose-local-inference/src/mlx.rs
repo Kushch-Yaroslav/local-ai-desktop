@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -210,6 +211,7 @@ mod imp {
                 &mut loaded.model,
                 &request.model_name,
                 request.system,
+                request.native_mode,
                 request.messages,
                 request.tools,
                 tool_mode,
@@ -449,6 +451,7 @@ mod imp {
         model: &mut LoadedModel,
         model_name: &str,
         system: &str,
+        native_mode: bool,
         messages: &[Message],
         tools: &[rmcp::model::Tool],
         tool_mode: ToolMode,
@@ -470,7 +473,11 @@ mod imp {
             ToolMode::Emulated { code_mode_enabled } => {
                 let system_prompt = format!(
                     "{}{}",
-                    load_tiny_model_prompt(),
+                    if native_mode {
+                        system.to_owned()
+                    } else {
+                        load_tiny_model_prompt()
+                    },
                     build_emulator_tool_description(tools, code_mode_enabled)
                 );
                 if is_gemma4(model) {
@@ -495,7 +502,11 @@ mod imp {
             }
             ToolMode::None => {
                 if is_gemma4(model) {
-                    let conversations = gemma4_messages(model_name, system, messages);
+                    let conversations = if native_mode {
+                        gemma4_messages_with_system(system, messages)
+                    } else {
+                        gemma4_messages(model_name, system, messages)
+                    };
                     if let Some(prompt) = model
                         .apply_chat_template_json([conversations], None, true)
                         .map_err(mlx_error)?
@@ -711,10 +722,10 @@ mod imp {
     }
 
     fn openai_messages(system: &str, messages: &[Message]) -> Vec<serde_json::Value> {
-        let mut values = vec![serde_json::json!({
-            "role": "system",
-            "content": system,
-        })];
+        let mut values = vec![];
+        if !system.is_empty() {
+            values.push(serde_json::json!({"role":"system","content":system}));
+        }
         values.extend(openai::format_messages(messages, &ImageFormat::OpenAi));
         values
     }

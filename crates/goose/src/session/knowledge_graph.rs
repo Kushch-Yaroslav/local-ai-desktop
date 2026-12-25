@@ -1,10 +1,14 @@
 // Local AI Desktop. Only session bindings depend on the lifetime of a chat.
 mod automation;
+mod retrieval;
+mod server;
+mod vectors;
 use super::SessionManager;
 use anyhow::{ensure, Context, Result};
 pub(crate) use automation::{checkpoint, finish};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+pub(crate) use server::refresh as refresh_embeddings;
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
 pub(super) async fn create_tables(tx: &mut Transaction<'_, Sqlite>) -> Result<()> {
@@ -22,6 +26,9 @@ pub(super) async fn create_tables(tx: &mut Transaction<'_, Sqlite>) -> Result<()
     ] {
         sqlx::query(statement).execute(&mut **tx).await?;
     }
+    sqlx::raw_sql(include_str!("knowledge_graph/schema.sql"))
+        .execute(&mut **tx)
+        .await?;
     Ok(())
 }
 
@@ -60,13 +67,36 @@ async fn create(db: &mut SqliteConnection, session: &str, title: &str) -> Result
 enum Action {
     List,
     Status,
-    Automation { enabled: bool },
-    Add { entry: Entry },
-    View { id: i64, after: Option<i64> },
-    Create { title: String },
-    Attach { id: i64 },
+    Automation {
+        enabled: bool,
+    },
+    Add {
+        entry: Entry,
+    },
+    View {
+        id: i64,
+        after: Option<i64>,
+        before: Option<i64>,
+    },
+    Configure {
+        id: i64,
+        config: vectors::Config,
+        reset: bool,
+    },
+    Search {
+        id: i64,
+        query: String,
+    },
+    Create {
+        title: String,
+    },
+    Attach {
+        id: i64,
+    },
     Detach,
-    Delete { id: i64 },
+    Delete {
+        id: i64,
+    },
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -75,6 +105,14 @@ struct Node {
     kind: String,
     content: String,
     parents: sqlx::types::Json<Vec<i64>>,
+    source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    created: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session: Option<String>,
+    links: sqlx::types::Json<Vec<Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replaced: Option<i64>,
 }
 
 pub(crate) async fn manage(manager: &SessionManager, params: Value) -> Result<Value> {
@@ -88,6 +126,22 @@ pub(crate) async fn manage(manager: &SessionManager, params: Value) -> Result<Va
         let active = current(&mut *pool.acquire().await?, &session).await?;
         return Ok(json!({"active":active}));
     }
+    if let Action::Search { id, query } = action {
+        ensure!(
+            current(&mut *pool.acquire().await?, &session).await? == Some(id),
+            "Attach this graph first"
+        );
+        let page = Page {
+            query: Some(query),
+            ..Default::default()
+        };
+        let result = read(manager, &session, page, false)
+            .await?
+            .context("Graph detached")?;
+        ensure!(result["graph_id"] == id, "Graph changed");
+        return Ok(result);
+    }
+    let refresh = matches!(action, Action::Configure { .. } | Action::Delete { .. });
     let mut tx = if matches!(action, Action::List | Action::View { .. }) {
         pool.begin().await?
     } else {
@@ -95,14 +149,24 @@ pub(crate) async fn manage(manager: &SessionManager, params: Value) -> Result<Va
     };
     let mut view = None;
     let mut cursor = None;
+    let mut older = None;
     match action {
         Action::List | Action::Status => (),
         Action::Add { entry } => {
             ensure!(entry.graph_id.is_some(), "Attach a graph first");
             // Use the same transaction and validation as a model write.
-            write_entry(&mut tx, &session, entry).await?;
+            write_entry(&mut tx, &session, entry, "user").await?;
         }
-        Action::View { id, after } => {
+        Action::Search { .. } => unreachable!(),
+        Action::Configure { id, config, reset } => {
+            ensure!(
+                current(&mut tx, &session).await? == Some(id),
+                "Attach this graph first"
+            );
+            vectors::configure(&mut tx, id, config, reset).await?;
+        }
+        Action::View { id, after, before } => {
+            older = before;
             view = Some(id);
             cursor = after;
         }
@@ -134,10 +198,8 @@ pub(crate) async fn manage(manager: &SessionManager, params: Value) -> Result<Va
     }
     let active = current(&mut tx, &session).await?;
     let rows: Vec<(i64, String, i64, i64)> = sqlx::query_as(
-        "SELECT g.id, g.title, count(n.id),
-                (SELECT count(*) FROM graph_sessions s WHERE s.graph_id=g.id)
-         FROM knowledge_graphs g LEFT JOIN graph_nodes n ON n.graph_id=g.id
-         GROUP BY g.id ORDER BY max(n.id) DESC, g.id DESC",
+        "SELECT g.id,g.title,m.total,(SELECT count(*) FROM graph_sessions s WHERE s.graph_id=g.id)
+        FROM knowledge_graphs g JOIN graph_memory m ON m.graph=g.id ORDER BY m.latest DESC,g.id DESC",
     )
     .fetch_all(&mut *tx)
     .await?;
@@ -150,17 +212,34 @@ pub(crate) async fn manage(manager: &SessionManager, params: Value) -> Result<Va
         .or_else(|| rows.first().map(|r| r.0));
     // Entries are immutable. A viewer only needs additions since its last refresh.
     let after = cursor.filter(|_| view == selected);
-    let nodes: Vec<Node> = sqlx::query_as(
-        "SELECT id,kind,content,parents FROM graph_nodes WHERE graph_id=? AND id>? ORDER BY id",
+    let mut nodes: Vec<Node> = sqlx::query_as(
+        "SELECT * FROM graph_notes WHERE graph_id=? AND id>? AND id<? ORDER BY id DESC LIMIT 401",
     )
     .bind(selected)
     .bind(after.unwrap_or(0))
+    .bind(older.unwrap_or(i64::MAX))
     .fetch_all(&mut *tx)
     .await?;
+    let has_older = nodes.len() > 400;
+    nodes.truncate(400);
+    nodes.reverse();
+    let memory = if let Some(id) = selected {
+        let state = vectors::state(&mut tx, id).await?;
+        let indexed = state.indexed;
+        json!({"managed":server::bundled(&state.config),"available":std::env::var_os("LAD_GRAPH_SERVER").is_some(),"config":state.config,"dimension":state.dimension,"indexed":indexed,"error":state.error,"consolidated":state.consolidated,"cursor":state.cursor})
+    } else {
+        Value::Null
+    };
     let automatic = automation::enabled(&mut tx, &session).await?;
     tx.commit().await?;
+    if refresh {
+        server::refresh(pool);
+    }
+    if let Some(id) = active {
+        vectors::wake(pool, id)
+    }
     Ok(
-        json!({"automatic":automatic,"active":active,"selected":selected,"graphs":graphs,"nodes":nodes,"after":after}),
+        json!({"memory":memory,"older":has_older,"automatic":automatic,"active":active,"selected":selected,"graphs":graphs,"nodes":nodes,"after":after}),
     )
 }
 
@@ -174,13 +253,40 @@ enum Kind {
     Fact,
     Failure,
     Conclusion,
+    Observation,
+    Decision,
+    Hypothesis,
+    Result,
+}
+
+#[derive(Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Relation {
+    RelatedTo,
+    DependsOn,
+    DerivedFrom,
+    Supports,
+    Contradicts,
+    Supersedes,
+    Follows,
+    Resolves,
+    Causes,
+}
+
+#[derive(Serialize, Deserialize, schemars::JsonSchema)]
+struct Link {
+    target: i64,
+    relation: Relation,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct Entry {
     kind: Kind,
     content: String,
-    /// Existing node IDs this entry follows or depends on. Empty for a root.
+    /// Explicit evidence, dependencies or revisions. Never infer causation from similarity.
+    #[serde(default)]
+    links: Vec<Link>,
+    /// Existing hierarchical parent IDs, never implied by graph membership.
     #[serde(default)]
     parents: Vec<i64>,
     /// Required for an attached graph. Use the ID from graph_read.
@@ -190,18 +296,17 @@ pub(crate) struct Entry {
 }
 
 pub(crate) async fn append(manager: &SessionManager, session: &str, entry: Entry) -> Result<Value> {
-    let mut tx = manager
-        .storage()
-        .pool()
-        .await?
-        .begin_with("BEGIN IMMEDIATE")
-        .await?;
+    let pool = manager.storage().pool().await?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     ensure!(
         automation::enabled(&mut tx, session).await?,
         "Automatic graph writing is off for this chat"
     );
-    let result = write_entry(&mut tx, session, entry).await?;
+    let result = write_entry(&mut tx, session, entry, "model").await?;
     tx.commit().await?;
+    if let Some(id) = result["graph_id"].as_i64() {
+        vectors::wake(pool, id);
+    }
     Ok(result)
 }
 
@@ -209,7 +314,16 @@ async fn write_entry(
     tx: &mut Transaction<'_, Sqlite>,
     session: &str,
     entry: Entry,
+    source: &str,
 ) -> Result<Value> {
+    ensure!(
+        source == "user"
+            || entry
+                .title
+                .as_ref()
+                .is_none_or(|t| !automation::sensitive(t)),
+        "Sensitive graph title"
+    );
     let active = current(tx, session).await?;
     ensure!(
         entry.graph_id == active,
@@ -238,7 +352,12 @@ async fn write_entry(
     parents.sort_unstable();
     parents.dedup();
     ensure!(parents.len() <= 8, "At most 8 parents");
-    for parent in &parents {
+    ensure!(entry.links.len() <= 8, "At most 8 cross-links");
+    ensure!(
+        source == "user" || !automation::sensitive(content),
+        "Sensitive note"
+    );
+    for parent in parents.iter().chain(entry.links.iter().map(|l| &l.target)) {
         let found: i64 = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM graph_nodes WHERE graph_id=? AND id=?)",
         )
@@ -255,7 +374,39 @@ async fn write_entry(
         Kind::Failure => "failure",
         Kind::Conclusion => "conclusion",
         Kind::Intention => "intention",
+        Kind::Observation => "observation",
+        Kind::Decision => "decision",
+        Kind::Hypothesis => "hypothesis",
+        Kind::Result => "result",
     };
+    if source == "model" && !matches!(kind, "goal" | "plan" | "intention") && parents.len() == 1 {
+        let root: bool = sqlx::query_scalar("SELECT kind='goal' FROM graph_nodes WHERE id=?")
+            .bind(parents[0])
+            .fetch_one(&mut **tx)
+            .await?;
+        if root {
+            if let Some(branch) = retrieval::branch(tx, id, content).await? {
+                parents[0] = branch;
+            }
+        }
+    }
+    if parents.is_empty() && !matches!(kind, "goal" | "plan" | "intention") && source != "user" {
+        if let Some(branch) = retrieval::branch(tx, id, content).await? {
+            parents.push(branch);
+        }
+    }
+    let mut requested: Vec<_> = entry
+        .links
+        .iter()
+        .map(|l| json!([l.target, l.relation]).to_string())
+        .collect();
+    requested.sort();
+    requested.dedup();
+    let existing:Option<i64>=sqlx::query_scalar("SELECT n.id FROM graph_nodes n JOIN graph_origin o ON o.node=n.id WHERE graph_id=? AND kind=? AND content=? AND parents=? AND o.source=? AND o.session=? AND o.explicit_links=? AND NOT EXISTS (SELECT 1 FROM graph_links WHERE target=n.id AND relation IN ('supersedes','resolves')) LIMIT 1")
+        .bind(id).bind(kind).bind(content).bind(sqlx::types::Json(&parents)).bind(source).bind(session).bind(sqlx::types::Json(&requested)).fetch_optional(&mut **tx).await?;
+    if let Some(node) = existing {
+        return Ok(json!({"graph_id":id,"node_id":node,"duplicate":true}));
+    }
     let node =
         sqlx::query("INSERT INTO graph_nodes(graph_id,kind,content,parents) VALUES(?,?,?,?)")
             .bind(id)
@@ -265,6 +416,21 @@ async fn write_entry(
             .execute(&mut **tx)
             .await?
             .last_insert_rowid();
+    sqlx::query("INSERT INTO graph_origin VALUES(?,?,?,unixepoch(),?)")
+        .bind(node)
+        .bind(source)
+        .bind(session)
+        .bind(sqlx::types::Json(requested))
+        .execute(&mut **tx)
+        .await?;
+    for link in entry.links {
+        sqlx::query("INSERT OR IGNORE INTO graph_links VALUES(?,?,?)")
+            .bind(node)
+            .bind(link.target)
+            .bind(serde_json::to_value(link.relation)?.as_str())
+            .execute(&mut **tx)
+            .await?;
+    }
     Ok(json!({"graph_id":id,"node_id":node}))
 }
 
@@ -272,6 +438,59 @@ async fn write_entry(
 pub(crate) struct Page {
     /// Return nodes older than this ID, newest first.
     before: Option<i64>,
+    /// Search the attached graph for a question, topic or exact identifier.
+    query: Option<String>,
+    #[serde(skip)]
+    budget: Option<usize>,
+    #[serde(skip)]
+    visible: String,
+}
+
+impl Page {
+    pub(crate) fn context(
+        turn: &[crate::conversation::message::Message],
+        remaining: usize,
+    ) -> Self {
+        let mut query = turn
+            .first()
+            .map(|m| {
+                m.user_visible_content()
+                    .as_concat_text()
+                    .chars()
+                    .take(600)
+                    .collect::<String>()
+            })
+            .unwrap_or_default();
+        if let Some(progress) = turn.iter().rev().find(|m| {
+            m.role == rmcp::model::Role::Assistant && m.is_user_visible() && m.is_tool_call()
+        }) {
+            let detail = progress.user_visible_content().as_concat_text();
+            if !detail.is_empty() {
+                query.push(' ');
+                query.extend(detail.chars().take(180));
+            }
+        }
+        let visible = turn
+            .iter()
+            .rev()
+            .take(12)
+            .filter(|m| m.is_user_visible())
+            .map(|m| {
+                m.user_visible_content()
+                    .as_concat_text()
+                    .chars()
+                    .take(1600)
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        Self {
+            query: Some(query),
+            budget: Some((remaining / 5).min(8000)),
+            visible,
+            before: None,
+        }
+    }
 }
 
 pub(crate) async fn read(
@@ -280,7 +499,8 @@ pub(crate) async fn read(
     page: Page,
     brief: bool,
 ) -> Result<Option<Value>> {
-    let mut tx = manager.storage().pool().await?.begin().await?;
+    let pool = manager.storage().pool().await?;
+    let mut tx = pool.begin().await?;
     let Some(id) = current(&mut tx, session).await? else {
         return Ok(None);
     };
@@ -288,39 +508,69 @@ pub(crate) async fn read(
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
-    let limit = if brief { 4 } else { 8 };
+    if brief || page.query.is_some() {
+        let s = vectors::state(&mut tx, id).await?;
+        tx.commit().await?;
+        let budget = s.config.budget.min(page.budget.unwrap_or(8000));
+        if brief && budget < 400 {
+            return Ok(None);
+        }
+        let q = page
+            .query
+            .unwrap_or_default()
+            .chars()
+            .take(1200)
+            .collect::<String>();
+        vectors::wake(pool, id);
+        let semantic = vectors::search(pool, id, &s, &q, brief)
+            .await
+            .unwrap_or_default();
+        let mut tx = pool.begin().await?;
+        ensure!(
+            current(&mut tx, session).await? == Some(id),
+            "Graph changed"
+        );
+        let hits = retrieval::search(&mut tx, id, &q, &semantic, s.config.depth, brief).await?;
+        let mut result = json!({"graph_id":id,"title":title,"nodes":[],"more":false});
+        for hit in hits {
+            if brief
+                && page
+                    .visible
+                    .lines()
+                    .any(|line| line.trim() == hit["content"].as_str().unwrap_or_default())
+            {
+                continue;
+            }
+            result["nodes"].as_array_mut().unwrap().push(hit);
+            if brief && result.to_string().chars().count() > budget {
+                result["nodes"].as_array_mut().unwrap().pop();
+                result["more"] = json!(true);
+            }
+        }
+        return Ok(Some(result));
+    }
     let mut nodes: Vec<Node> = sqlx::query_as(
-        "SELECT id, kind, substr(content,1,?) AS content, parents FROM graph_nodes
-         WHERE graph_id=? AND id<? ORDER BY id DESC LIMIT ?",
+        "SELECT * FROM graph_notes WHERE graph_id=? AND id<? ORDER BY id DESC LIMIT 9",
     )
-    .bind(if brief { 180 } else { 1500 })
     .bind(id)
     .bind(page.before.unwrap_or(i64::MAX))
-    .bind(limit + 1)
     .fetch_all(&mut *tx)
     .await?;
-    let more = nodes.len() > limit as usize;
-    if more {
-        nodes.pop();
-    }
-    let mut snapshot = json!({"graph_id":id,"title":title,"nodes":nodes,"more":more});
-    if brief && more {
-        let goal: Option<Node> = sqlx::query_as(
-            "SELECT id,kind,substr(content,1,300) AS content,parents FROM graph_nodes
-             WHERE graph_id=? AND kind='goal' ORDER BY id DESC LIMIT 1",
-        )
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?;
-        if let Some(goal) = goal.filter(|g| !nodes.iter().any(|n| n.id == g.id)) {
-            snapshot["goal"] = json!(goal);
-        }
-    }
-    Ok(Some(snapshot))
+    let more = nodes.len() > 8;
+    nodes.truncate(8);
+    Ok(Some(
+        json!({"graph_id":id,"title":title,"nodes":nodes,"more":more}),
+    ))
 }
 
 #[cfg(test)]
 mod tests {
+    mod hybrid {
+        include!("knowledge_graph/tests.rs");
+    }
+    mod scale {
+        include!("knowledge_graph/benchmark.rs");
+    }
     use super::*;
     use crate::session::SessionType;
 
@@ -381,12 +631,12 @@ mod tests {
         let nodes = data["nodes"].as_array().unwrap();
         assert_eq!(nodes.len(), 4);
         assert_eq!(nodes[0]["kind"], "goal");
-        assert_eq!(nodes[1]["kind"], "fact");
+        assert_eq!(nodes[1]["kind"], "observation");
         assert_eq!(nodes[2]["kind"], "failure");
         assert_eq!(nodes[3]["kind"], "conclusion");
         assert!(!data.to_string().contains("PRIVATE_BODY"));
         for n in &nodes[1..] {
-            assert_eq!(n["parents"][0], nodes[0]["id"]);
+            assert_eq!(n["parents"], json!([]));
         }
         let id = &data["active"];
         let b = chat(&m).await;
@@ -485,6 +735,7 @@ mod tests {
             &a,
             Page {
                 before: page["nodes"][7]["id"].as_i64(),
+                ..Default::default()
             },
             false,
         )

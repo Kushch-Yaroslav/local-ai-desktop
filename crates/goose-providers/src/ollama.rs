@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 use super::api_client::ApiClient;
 use super::base::{ConfigKey, MessageStream, ModelInfo, Provider, ProviderMetadata};
 use super::openai_compatible::handle_status;
@@ -462,6 +463,15 @@ impl ProviderDescriptor for OllamaProvider {
 
 #[async_trait]
 impl Provider for OllamaProvider {
+    fn sampling_backend(&self, model: &ModelConfig) -> crate::base::SamplingBackend {
+        use crate::base::SamplingBackend::*;
+        if model.is_openai_reasoning_model() {
+            OutputOnly
+        } else {
+            Ollama
+        }
+    }
+
     fn get_name(&self) -> &str {
         &self.name
     }

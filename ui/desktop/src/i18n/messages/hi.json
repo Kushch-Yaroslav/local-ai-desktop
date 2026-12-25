@@ -5701,5 +5701,176 @@
   },
   "sessionSettings.minimal": {
     "defaultMessage": "न्यूनतम"
+  },
+  "generation.advanced": {
+    "defaultMessage": "उन्नत सेटिंग"
+  },
+  "generation.agentic": {
+    "defaultMessage": "एजेंट"
+  },
+  "generation.antiLoop": {
+    "defaultMessage": "दोहराव रोकें"
+  },
+  "generation.applied": {
+    "defaultMessage": "लागू"
+  },
+  "generation.apply": {
+    "defaultMessage": "लागू करें"
+  },
+  "generation.balanced": {
+    "defaultMessage": "संतुलित"
+  },
+  "generation.busy": {
+    "defaultMessage": "सेटिंग सहेजी गईं। मौजूदा जनरेशन बिना बदलाव जारी रहेगा। नई सेटिंग अगले अनुरोध पर लागू होंगी।"
+  },
+  "generation.creative": {
+    "defaultMessage": "रचनात्मक"
+  },
+  "generation.custom": {
+    "defaultMessage": "कस्टम"
+  },
+  "generation.default": {
+    "defaultMessage": "मॉडल का डिफ़ॉल्ट"
+  },
+  "generation.description": {
+    "defaultMessage": "ऐप की पहचान और परिवेश की अतिरिक्त जानकारी नहीं जोड़ता। केवल नए सत्रों पर लागू होता है।"
+  },
+  "generation.dry_allowed_length": {
+    "defaultMessage": "बिना दंड दोहराने की लंबाई।"
+  },
+  "generation.dry_base": {
+    "defaultMessage": "बड़ा आधार लंबे दोहराव पर अधिक दंड देता है।"
+  },
+  "generation.dry_multiplier": {
+    "defaultMessage": "दोहराए गए क्रम घटाता है। शून्य से DRY बंद होता है।"
+  },
+  "generation.dry_penalty_last_n": {
+    "defaultMessage": "दोहराए क्रम जाँचने के लिए हालिया टोकन।"
+  },
+  "generation.duplicate": {
+    "defaultMessage": "प्रतिलिपि बनाएँ"
+  },
+  "generation.exportJson": {
+    "defaultMessage": "JSON निर्यात करें"
+  },
+  "generation.failure": {
+    "defaultMessage": "सेटिंग लोड या सहेजी नहीं जा सकीं।"
+  },
+  "generation.frequency_penalty": {
+    "defaultMessage": "हर बार आने पर दंड बढ़ता है।"
+  },
+  "generation.hint": {
+    "defaultMessage": "केवल समर्थित विकल्प दिखते हैं। खाली फ़ील्ड में मॉडल के डिफ़ॉल्ट मान लगते हैं।"
+  },
+  "generation.importJson": {
+    "defaultMessage": "JSON आयात करें"
+  },
+  "generation.invalid": {
+    "defaultMessage": "मान जाँचें और अलग नाम चुनें।"
+  },
+  "generation.label_dry_allowed_length": {
+    "defaultMessage": "DRY अनुमत लंबाई"
+  },
+  "generation.label_dry_base": {
+    "defaultMessage": "DRY आधार"
+  },
+  "generation.label_dry_multiplier": {
+    "defaultMessage": "DRY गुणक"
+  },
+  "generation.label_dry_penalty_last_n": {
+    "defaultMessage": "DRY सीमा"
+  },
+  "generation.label_frequency_penalty": {
+    "defaultMessage": "आवृत्ति दंड"
+  },
+  "generation.label_max_tokens": {
+    "defaultMessage": "अधिकतम आउटपुट टोकन"
+  },
+  "generation.label_min_p": {
+    "defaultMessage": "Min P"
+  },
+  "generation.label_presence_penalty": {
+    "defaultMessage": "उपस्थिति दंड"
+  },
+  "generation.label_repeat_last_n": {
+    "defaultMessage": "दोहराव सीमा"
+  },
+  "generation.label_repeat_penalty": {
+    "defaultMessage": "दोहराव दंड"
+  },
+  "generation.label_seed": {
+    "defaultMessage": "सीड"
+  },
+  "generation.label_temperature": {
+    "defaultMessage": "तापमान"
+  },
+  "generation.label_top_k": {
+    "defaultMessage": "Top K"
+  },
+  "generation.label_top_p": {
+    "defaultMessage": "Top P"
+  },
+  "generation.max_tokens": {
+    "defaultMessage": "बचे हुए संदर्भ के अनुसार जवाब सीमित करता है।"
+  },
+  "generation.min_p": {
+    "defaultMessage": "अधिकतम प्रायिकता के सापेक्ष सीमा।"
+  },
+  "generation.name": {
+    "defaultMessage": "प्रीसेट का नाम"
+  },
+  "generation.native": {
+    "defaultMessage": "मॉडल का मूल मोड"
+  },
+  "generation.precise": {
+    "defaultMessage": "सटीक"
+  },
+  "generation.presence_penalty": {
+    "defaultMessage": "पहले इस्तेमाल किए टोकन पर दंड।"
+  },
+  "generation.preset": {
+    "defaultMessage": "प्रीसेट"
+  },
+  "generation.presets": {
+    "defaultMessage": "मेरे प्रीसेट"
+  },
+  "generation.remove": {
+    "defaultMessage": "हटाएँ"
+  },
+  "generation.repeat_last_n": {
+    "defaultMessage": "जाँचने वाले हालिया टोकन की संख्या।"
+  },
+  "generation.repeat_penalty": {
+    "defaultMessage": "1 से अधिक मान दोहराव घटाते हैं।"
+  },
+  "generation.reset": {
+    "defaultMessage": "रीसेट करें"
+  },
+  "generation.save": {
+    "defaultMessage": "सहेजें"
+  },
+  "generation.saved": {
+    "defaultMessage": "सेटिंग सहेजी गईं। अगले अनुरोध पर लागू होंगी।"
+  },
+  "generation.seed": {
+    "defaultMessage": "नमूना दोहराने के लिए शुरुआती मान।"
+  },
+  "generation.temperature": {
+    "defaultMessage": "बड़े मान से यादृच्छिकता बढ़ती है।"
+  },
+  "generation.title": {
+    "defaultMessage": "जनरेशन सेटिंग"
+  },
+  "generation.top_k": {
+    "defaultMessage": "सबसे संभावित K टोकन रखता है।"
+  },
+  "generation.top_p": {
+    "defaultMessage": "कुल प्रायिकता सीमित करता है।"
+  },
+  "generation.unsupported": {
+    "defaultMessage": "प्रदाता इसका समर्थन नहीं करता"
+  },
+  "generation.update": {
+    "defaultMessage": "अपडेट करें"
   }
 }

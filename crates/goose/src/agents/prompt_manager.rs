@@ -1,3 +1,4 @@
+// Modified for Local AI Desktop: session inference settings.
 #[cfg(test)]
 use chrono::DateTime;
 use chrono::Utc;
@@ -164,6 +165,7 @@ impl<'a> SystemPromptBuilder<'a, PromptManager> {
             .collect();
 
         Ok(SystemPromptParts {
+            native: false,
             base: rendered.clone(),
             rendered,
             base_is_override,
@@ -173,6 +175,7 @@ impl<'a> SystemPromptBuilder<'a, PromptManager> {
 }
 
 pub struct SystemPromptParts {
+    native: bool,
     rendered: String,
     pub base: String,
     pub base_is_override: bool,
@@ -181,7 +184,7 @@ pub struct SystemPromptParts {
 
 impl SystemPromptParts {
     pub fn join(&self) -> String {
-        if self.extras.is_empty() {
+        if self.native || self.extras.is_empty() {
             return self.rendered.clone();
         }
         format!(
@@ -229,6 +232,44 @@ impl PromptManager {
         prompt_parts: Vec<(String, String)>,
         goose_mode: GooseMode,
     ) -> anyhow::Result<SystemPromptParts> {
+        if session.native_mode() {
+            // Keep explicit user instructions and structured output contracts.
+            // Tool schemas travel separately from optional extension introductions.
+            let builder = self
+                .builder()
+                .with_session(session)
+                .with_prompt_extras(prompt_parts.into_iter().filter(|(key, _)| {
+                    matches!(key.as_str(), "project" | "recipe" | "final_output")
+                        || key.starts_with("subdir_hints:")
+                }))
+                .with_hints(&session.working_dir);
+            let base = sanitize_unicode_tags(
+                builder
+                    .system_prompt_override
+                    .as_deref()
+                    .unwrap_or_default(),
+            );
+            let mut extras = builder.prompt_extras;
+            if let Some(hints) = builder.hints {
+                extras.insert("hints".into(), hints);
+            }
+            for value in extras.values_mut() {
+                *value = sanitize_unicode_tags(value);
+            }
+            let rendered = std::iter::once(&base)
+                .chain(extras.values())
+                .map(String::as_str)
+                .filter(|text| !text.trim().is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            return Ok(SystemPromptParts {
+                base,
+                rendered,
+                extras,
+                base_is_override: builder.system_prompt_override.is_some(),
+                native: true,
+            });
+        }
         self.builder()
             .with_session(session)
             .with_prompt_extras(prompt_parts)
